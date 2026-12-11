@@ -1178,18 +1178,45 @@ panel.querySelector('.seg').addEventListener('click', e => {
   if (b){ set.finger = b.dataset.f; apply(); }
 });
 
+const COPY_LABEL = LOCAL ? 'Отправить отчёт на Mac' : 'Скопировать отчёт';
+$('copy').textContent = COPY_LABEL;
+
+function copyText(text){
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return new Promise((ok, fail) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;-webkit-user-select:text;user-select:text';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let done = false;
+    try { done = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    if (done) ok(); else fail();
+  });
+}
+
 $('copy').addEventListener('click', () => {
   const text = diagRows().map(r => r[0] + ': ' + r[1]).join('\n') +
     '\nВлияние нажима: ' + Math.round(set.gain * 100) + '%' +
     '\nСглаживание: ' + set.smooth + ' мс' +
     '\nПредсказание линии: ' + (set.predict ? 'включено' : 'выключено') +
+    '\nАдрес: ' + location.protocol + '//' + location.host +
     '\nБраузер: ' + navigator.userAgent;
-  const done = ok => {
-    $('copy').textContent = ok ? 'Скопировано' : 'Не удалось скопировать';
-    setTimeout(() => { $('copy').textContent = 'Скопировать отчёт'; }, 1800);
+  const say = msg => {
+    $('copy').textContent = msg;
+    setTimeout(() => { $('copy').textContent = COPY_LABEL; }, 2200);
   };
-  try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); }
-  catch (_) { done(false); }
+  const copy = () => {
+    let p;
+    try { p = copyText(text); } catch (_) { p = Promise.reject(); }
+    p.then(() => say('Скопировано'), () => say('Не удалось скопировать'));
+  };
+  if (!LOCAL){ copy(); return; }
+  fetch('/report', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text })
+    .then(r => { if (r.ok) say('Отправлено на Mac'); else copy(); }, copy);
 });
 
 function toggleFull(){
