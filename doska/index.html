@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="ru" data-board="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Доска для уроков</title>
+<meta name="claude:search" content="Доска для письма пером на планшете: линия меняет толщину от нажима, как в приложениях для рукописных заметок. Есть перо пяти цветов и трёх толщин, ластик, отмена, клетка и тёмная меловая доска. В настройках видно, что перо передаёт странице: нажим, наклон, частоту точек. Белая доска на весь экран с плавающей панелью инструментов сверху.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Доска">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Доска на весь экран; плавающая панель-пилюля сверху по центру; настройки выпадают под ней. */
+  --paper:#FFFFFF;
+  --rule:#DCE2F0;
+  --chrome:#F7F8FC;
+  --line:#CFD6E7;
+  --text:#1A2340;
+  --muted:#5D6887;
+  --accent:#1F3FCC;
+  --accent-soft:#E4E8F1;
+  --on-accent:#FFFFFF;
+  --shadow:0 6px 24px rgba(26,35,64,.14);
+  --font-display:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+:root[data-board="dark"]{
+  --paper:#17221E;
+  --rule:#293832;
+  --chrome:#22302B;
+  --line:#3B4D46;
+  --text:#EEF3EE;
+  --muted:#A5B5AD;
+  --accent:#AEBEFF;
+  --accent-soft:#31423C;
+  --on-accent:#17221E;
+  --shadow:0 6px 24px rgba(0,0,0,.45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--paper);color:var(--text);font-family:var(--font-ui);
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+[hidden]{display:none !important}
+
+#board{
+  position:fixed;inset:0;touch-action:none;cursor:crosshair;
+  background-color:var(--paper);
+}
+#board[data-grid="on"]{
+  background-image:
+    linear-gradient(var(--rule) 1px,transparent 1px),
+    linear-gradient(90deg,var(--rule) 1px,transparent 1px);
+  background-size:25px 25px;
+  background-position:-1px -1px;
+}
+#board canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#ring{
+  position:absolute;left:0;top:0;border:1.5px solid var(--muted);border-radius:50%;
+  pointer-events:none;display:none;will-change:transform;
+}
+#hint{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(440px,calc(100% - 48px));text-align:center;pointer-events:none;
+  color:var(--muted);transition:opacity .35s ease;
+}
+#hint.gone{opacity:0}
+#hint .h{font-family:var(--font-display);font-weight:600;font-size:44px;line-height:1.05;margin:0 0 10px;color:var(--text);text-wrap:balance}
+#hint p{margin:0;font-size:15px;line-height:1.5}
+
+#bar{
+  position:fixed;top:12px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:3px;padding:6px 8px;
+  max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;
+  background:var(--chrome);border:1px solid var(--line);border-radius:999px;
+  box-shadow:var(--shadow);touch-action:pan-x;
+}
+#bar::-webkit-scrollbar{display:none}
+#bar.folded > :not(#fold){display:none}
+#bar.folded #fold svg{transform:rotate(180deg)}
+.sep{flex:none;width:1px;height:24px;margin:0 5px;background:var(--line)}
+.b{
+  flex:none;width:38px;height:38px;padding:0;border:0;border-radius:50%;
+  display:grid;place-items:center;background:transparent;color:var(--text);
+  cursor:pointer;touch-action:manipulation;font:inherit;
+}
+.b svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.b:hover{background:var(--accent-soft)}
+.b[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.b:disabled{opacity:.32;cursor:default;background:transparent}
+.b:focus-visible,.seg button:focus-visible,.copy:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sw{width:32px}
+.sw i{display:block;width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--line)}
+.sw[aria-pressed="true"]{background:transparent}
+.sw[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--accent)}
+.sz i{display:block;border-radius:50%;background:currentColor}
+
+#panel{
+  position:fixed;top:72px;left:50%;transform:translateX(-50%);
+  width:min(380px,calc(100% - 32px));max-height:calc(100% - 92px);overflow:auto;
+  padding:18px 20px 20px;background:var(--chrome);border:1px solid var(--line);
+  border-radius:20px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:14px;
+}
+#panel h2{font-family:var(--font-display);font-weight:600;font-size:26px;line-height:1.1;margin:0}
+#panel h2:not(:first-child){margin-top:6px;padding-top:16px;border-top:1px solid var(--line)}
+.row{display:flex;flex-direction:column;gap:7px}
+.row.inline{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+.lab{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.lab output{float:right;font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--text)}
+input[type=range]{width:100%;margin:0;accent-color:var(--accent);touch-action:pan-y}
+.switch{position:relative;flex:none;width:46px;height:26px}
+.switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.switch span{display:block;height:100%;border-radius:999px;background:var(--line);transition:background .15s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--chrome);transition:transform .15s}
+.switch input:checked + span{background:var(--accent)}
+.switch input:checked + span::after{transform:translateX(20px)}
+.switch input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:var(--accent-soft)}
+.seg button{flex:1;height:32px;border:0;border-radius:999px;background:transparent;color:var(--text);font:600 13px var(--font-ui);cursor:pointer;touch-action:manipulation}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.note{margin:0;font-size:13px;line-height:1.45;color:var(--muted)}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:7px 16px;font-size:13.5px}
+dt{color:var(--muted)}
+dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.meter{height:8px;border-radius:999px;background:var(--accent-soft);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px}
+.copy{align-self:flex-start;height:38px;padding:0 18px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:700 13px var(--font-ui);cursor:pointer;touch-action:manipulation}
+.copy:hover{background:var(--accent-soft)}
+
+@media (prefers-reduced-motion:reduce){
+  #hint,.switch span,.switch span::after{transition:none}
+}
+</style>
+</head>
+<body>
+
+<div id="board" data-grid="on">
+  <canvas id="ink"></canvas>
+  <canvas id="live"></canvas>
+  <div id="ring"></div>
+  <div id="hint">
+    <p class="h">Пишите пером</p>
+    <p>Нажим меняет толщину линии. Пока в руке перо, ладонь и пальцы следов не оставляют.</p>
+  </div>
+</div>
+
+<div id="bar" role="toolbar" aria-label="Инструменты доски">
+  <button class="b" id="t-pen" type="button" aria-label="Перо" title="Перо (P)" aria-pressed="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.2L16.4 4.4a2.1 2.1 0 0 1 3 3L8.1 18.9 4 20Z"/><path d="M14.3 6.5l3 3"/></svg>
+  </button>
+  <button class="b" id="t-eraser" type="button" aria-label="Ластик" title="Ластик (E)" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 15.3 13.4 6.7a2 2 0 0 1 2.8 0l2.9 2.9a2 2 0 0 1 0 2.8L12.5 19h-4l-3.7-3.7Z"/><path d="M9.6 10.5l5.7 5.7"/><path d="M12.5 19H20"/></svg>
+  </button>
+  <span class="sep"></span>
+  <button class="b sw" type="button" data-c="0" aria-label="Чернильный" aria-pressed="true"><i style="--c:var(--c0)"></i></button>
+  <button class="b sw" type="button" data-c="1" aria-label="Синий" aria-pressed="false"><i style="--c:var(--c1)"></i></button>
+  <button class="b sw" type="button" data-c="2" aria-label="Красный" aria-pressed="false"><i style="--c:var(--c2)"></i></button>
+  <button class="b sw" type="button" data-c="3" aria-label="Зелёный" aria-pressed="false"><i style="--c:var(--c3)"></i></button>
+  <button class="b sw" type="button" data-c="4" aria-label="Оранжевый" aria-pressed="false"><i style="--c:var(--c4)"></i></button>
+  <span class="sep"></span>
+  <button class="b sz" type="button" data-s="0" aria-label="Тонкая линия" title="Тонкая" aria-pressed="false"><i style="width:5px;height:5px"></i></button>
+  <button class="b sz" type="button" data-s="1" aria-label="Средняя линия" title="Средняя" aria-pressed="true"><i style="width:9px;height:9px"></i></button>
+  <button class="b sz" type="button" data-s="2" aria-label="Толстая линия" title="Толстая" aria-pressed="false"><i style="width:14px;height:14px"></i></button>
+  <span class="sep"></span>
+  <button class="b" id="undo" type="button" aria-label="Отменить" title="Отменить (⌘Z)" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4.5 10.5 9 15"/><path d="M5 10.5h9.5a4.5 4.5 0 0 1 0 9H12"/></svg>
+  </button>
+  <button class="b" id="redo" type="button" aria-label="Вернуть" title="Вернуть (⇧⌘Z)" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l4.5 4.5L15 15"/><path d="M19 10.5H9.5a4.5 4.5 0 0 0 0 9H12"/></svg>
+  </button>
+  <button class="b" id="clear" type="button" aria-label="Стереть всё" title="Стереть всё" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"/><path d="M10 7V4.8h4V7"/><path d="M7 7l.9 12h8.2L17 7"/></svg>
+  </button>
+  <span class="sep"></span>
+  <button class="b" id="grid" type="button" aria-label="Клетка" title="Клетка" aria-pressed="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></svg>
+  </button>
+  <button class="b" id="dark" type="button" aria-label="Тёмная доска" title="Тёмная доска" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.4A7.5 7.5 0 0 1 9.6 5 7.5 7.5 0 1 0 19 14.4Z"/></svg>
+  </button>
+  <span class="sep"></span>
+  <button class="b" id="gear" type="button" aria-label="Настройки пера" title="Настройки пера" aria-pressed="false" aria-controls="panel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h8.5M18.5 8H19M5 16h.5M10.5 16H19"/><circle cx="16" cy="8" r="2.3"/><circle cx="8" cy="16" r="2.3"/></svg>
+  </button>
+  <button class="b" id="full" type="button" aria-label="Во весь экран" title="Во весь экран">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></svg>
+  </button>
+  <button class="b" id="fold" type="button" aria-label="Свернуть панель" title="Свернуть панель">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
+  </button>
+</div>
+
+<div id="panel" hidden>
+  <h2>Перо</h2>
+  <div class="row">
+    <label class="lab" for="gain">Влияние нажима <output id="gain-o"></output></label>
+    <input type="range" id="gain" min="0" max="100" step="5">
+  </div>
+  <div class="row">
+    <label class="lab" for="smooth">Сглаживание <output id="smooth-o"></output></label>
+    <input type="range" id="smooth" min="0" max="40" step="2">
+  </div>
+  <div class="row inline">
+    <label class="lab" for="predict">Предсказание линии</label>
+    <span class="switch"><input type="checkbox" id="predict"><span></span></span>
+  </div>
+  <div class="row">
+    <span class="lab" id="finger-l">Палец</span>
+    <div class="seg" role="group" aria-labelledby="finger-l">
+      <button type="button" data-f="auto">Авто</button>
+      <button type="button" data-f="on">Рисует</button>
+      <button type="button" data-f="off">Не рисует</button>
+    </div>
+    <p class="note">Авто: палец рисует, пока страница не увидела перо.</p>
+  </div>
+
+  <h2>Что передаёт перо</h2>
+  <div class="row">
+    <span class="lab">Нажим сейчас <output id="d-p">0</output></span>
+    <div class="meter"><i id="d-bar"></i></div>
+  </div>
+  <dl>
+    <dt>Указатель</dt><dd id="d-type">—</dd>
+    <dt>Нажим в последнем штрихе</dt><dd id="d-range">—</dd>
+    <dt>Наклон</dt><dd id="d-tilt">—</dd>
+    <dt>Точек в секунду</dt><dd id="d-rp">—</dd>
+    <dt>Событий в секунду</dt><dd id="d-re">—</dd>
+    <dt>Обработка события</dt><dd id="d-cost">—</dd>
+    <dt>Промежуточные точки</dt><dd id="d-coal">—</dd>
+    <dt>Предсказанные точки</dt><dd id="d-pred">—</dd>
+    <dt>Дробные координаты</dt><dd id="d-frac">—</dd>
+    <dt>Плотность экрана</dt><dd id="d-dpr">—</dd>
+  </dl>
+  <button class="copy" id="copy" type="button">Скопировать отчёт</button>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+const board = $('board'), ring = $('ring'), hint = $('hint'), bar = $('bar'), panel = $('panel');
+const ink = $('ink').getContext('2d');
+const live = $('live').getContext('2d');
+const TAU = Math.PI * 2;
+
+const PALETTE = {
+  light: ['#1B2236', '#1F3FCC', '#D0312D', '#1B8A4B', '#E07B00'],
+  dark:  ['#F3F5EE', '#A3B6FF', '#FF9189', '#8FE0A6', '#FFD166']
+};
+const SIZES  = [2.2, 3.6, 6.5];
+const ERASER = [18, 34, 60];
+const SET_KEY = 'doska.settings.v1', INK_KEY = 'doska.ink.v1';
+
+function load(k){ try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (_) { return null; } }
+function save(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }
+
+const set = Object.assign(
+  { tool: 'pen', color: 0, size: 1, gain: 0.8, smooth: 10, predict: true, finger: 'auto', grid: true, dark: false, folded: false },
+  load(SET_KEY) || {}
+);
+let strokes = load(INK_KEY);
+if (!Array.isArray(strokes)) strokes = [];
+const redo = [];
+
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const q1 = v => Math.round(v * 10) / 10;
+const q2 = v => Math.round(v * 100) / 100;
+const q3 = v => Math.round(v * 1000) / 1000;
+const colorOf = i => PALETTE[set.dark ? 'dark' : 'light'][i] || PALETTE.light[0];
+
+/* ───── Геометрия линии: цепочка «капсул» одной ориентации, заливка одним контуром ───── */
+
+function dot(ctx, x, y, r){ ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
+
+function capsule(ctx, x0, y0, r0, x1, y1, r1){
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+  ctx.moveTo(x1 + r1, y1); ctx.arc(x1, y1, r1, 0, TAU);
+  if (L < 0.01) return;
+  const nx = dy / L, ny = -dx / L;
+  ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
+  ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
+  ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
+  ctx.lineTo(x0 - nx * r0, y0 - ny * r0);
+  ctx.closePath();
+}
+
+function quad(ctx, x0, y0, r0, cx, cy, x1, y1, r1){
+  const len = Math.hypot(cx - x0, cy - y0) + Math.hypot(x1 - cx, y1 - cy);
+  const n = Math.max(1, Math.min(64, Math.ceil(len / 1.6)));
+  let px = x0, py = y0, pr = r0;
+  for (let i = 1; i <= n; i++){
+    const t = i / n, u = 1 - t;
+    const x = u * u * x0 + 2 * u * t * cx + t * t * x1;
+    const y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+    const r = r0 + (r1 - r0) * t;
+    capsule(ctx, px, py, pr, x, y, r);
+    px = x; py = y; pr = r;
+  }
+}
+
+/* ───── Перо: сглаживание положения и нажима, кривая через середины отрезков ───── */
+
+class Inker {
+  constructor(ctx, st){
+    this.ctx = ctx; this.st = st; this.n = 0;
+    this.sx = 0; this.sy = 0; this.sp = 0; this.lt = 0;
+    this.qx = 0; this.qy = 0; this.qr = 0;
+    this.mx = 0; this.my = 0; this.mr = 0;
+    this.rx = 0; this.ry = 0;
+  }
+  radius(p){
+    const f = 0.35 + 1.5 * Math.pow(clamp01(p), 0.7);
+    return Math.max(0.35, this.st.w / 2 * (1 + (f - 1) * this.st.g));
+  }
+  add(x, y, p, t){
+    const st = this.st;
+    if (this.n === 0){
+      this.sx = this.rx = x; this.sy = this.ry = y; this.lt = t;
+      this.sp = st.sim ? 0.3 : p;
+      this.qx = this.mx = x; this.qy = this.my = y;
+      this.qr = this.mr = this.radius(this.sp);
+      this.n = 1;
+      return;
+    }
+    let dt = t - this.lt;
+    if (!(dt > 0.2)) dt = 0.2;
+    if (dt > 60) dt = 60;
+    this.lt = t;
+    const v = Math.hypot(x - this.rx, y - this.ry) / dt;
+    this.rx = x; this.ry = y;
+    const k = st.m > 0 ? 1 - Math.exp(-dt / st.m) : 1;
+    this.sx += (x - this.sx) * k;
+    this.sy += (y - this.sy) * k;
+    const target = st.sim ? 0.72 - 0.5 * Math.min(1, v / 2.2) : p;
+    this.sp += (target - this.sp) * (1 - Math.exp(-dt / (st.sim ? 70 : 22)));
+    if (Math.hypot(this.sx - this.qx, this.sy - this.qy) < 0.5) return;
+    const r = this.radius(this.sp);
+    const mx = (this.qx + this.sx) / 2, my = (this.qy + this.sy) / 2, mr = (this.qr + r) / 2;
+    if (this.n === 1){
+      dot(this.ctx, this.mx, this.my, this.mr);
+      capsule(this.ctx, this.mx, this.my, this.mr, mx, my, mr);
+    } else {
+      quad(this.ctx, this.mx, this.my, this.mr, this.qx, this.qy, mx, my, mr);
+    }
+    this.mx = mx; this.my = my; this.mr = mr;
+    this.qx = this.sx; this.qy = this.sy; this.qr = r;
+    this.n++;
+  }
+  /* Хвост от последней закреплённой точки до пера. Рисуется и на живом слое, и при завершении штриха. */
+  tip(ctx){
+    const r = this.radius(this.sp);
+    if (this.n <= 1){
+      const r0 = Math.max(this.qr, this.st.w * 0.32);
+      dot(ctx, this.qx, this.qy, r0);
+      capsule(ctx, this.qx, this.qy, r0, this.rx, this.ry, Math.max(r, this.st.w * 0.32));
+    } else {
+      quad(ctx, this.mx, this.my, this.mr, this.qx, this.qy, this.rx, this.ry, r);
+    }
+    return r;
+  }
+  tail(ctx, preds){
+    const r = this.tip(ctx);
+    let minx = Math.min(this.mx, this.qx, this.rx), maxx = Math.max(this.mx, this.qx, this.rx);
+    let miny = Math.min(this.my, this.qy, this.ry), maxy = Math.max(this.my, this.qy, this.ry);
+    let px = this.rx, py = this.ry;
+    for (const p of preds){
+      capsule(ctx, px, py, r, p[0], p[1], r);
+      px = p[0]; py = p[1];
+      if (px < minx) minx = px; if (px > maxx) maxx = px;
+      if (py < miny) miny = py; if (py > maxy) maxy = py;
+    }
+    const pad = Math.max(this.mr, this.qr, r, this.st.w * 0.32) + 3;
+    return [minx - pad, miny - pad, maxx + pad, maxy + pad];
+  }
+  end(){ this.tip(this.ctx); }
+}
+
+/* ───── Отрисовка сохранённых штрихов ───── */
+
+let W = 0, H = 0, dpr = 1, bx = 0, by = 0;
+
+function drawStroke(ctx, st){
+  const P = st.pts;
+  if (!P || P.length < 4) return;
+  if (st.k === 'e'){
+    const r = st.w / 2;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    dot(ctx, P[0], P[1], r);
+    for (let i = 4; i < P.length; i += 4) capsule(ctx, P[i - 4], P[i - 3], r, P[i], P[i + 1], r);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
+  ctx.fillStyle = colorOf(st.c);
+  ctx.beginPath();
+  const ik = new Inker(ctx, st);
+  for (let i = 0; i < P.length; i += 4) ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
+  ik.end();
+  ctx.fill();
+}
+
+function firstVisible(){
+  for (let i = strokes.length - 1; i >= 0; i--) if (strokes[i].k === 'c') return i + 1;
+  return 0;
+}
+
+function redrawAll(){
+  ink.globalCompositeOperation = 'source-over';
+  ink.clearRect(0, 0, W, H);
+  for (let i = firstVisible(); i < strokes.length; i++){
+    try { drawStroke(ink, strokes[i]); } catch (_) {}
+  }
+}
+
+function fit(){
+  const r = board.getBoundingClientRect();
+  const d = Math.min(window.devicePixelRatio || 1, 3);
+  bx = r.left; by = r.top;
+  if (r.width === W && r.height === H && d === dpr && ink.canvas.width > 1) return;
+  dpr = d; W = r.width; H = r.height;
+  for (const c of [ink, live]){
+    c.canvas.width = Math.max(1, Math.round(W * dpr));
+    c.canvas.height = Math.max(1, Math.round(H * dpr));
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  redrawAll();
+  if (!cur) return;
+  /* Размер изменился посреди штриха: дорисовываем его заново, не обрывая. */
+  cur.box = null;
+  if (cur.ik){
+    const P = cur.st.pts;
+    cur.ik = new Inker(ink, cur.st);
+    ink.fillStyle = colorOf(cur.st.c);
+    ink.beginPath();
+    for (let i = 0; i < P.length; i += 4) cur.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
+    ink.fill();
+  } else {
+    drawStroke(ink, cur.st);
+  }
+}
+
+/* ───── Ввод ───── */
+
+let cur = null;
+let penSeen = false;
+const D = { type: '', p: 0, lo: null, hi: null, tilt: '', frac: false, rp: 0, re: 0, cost: 0 };
+const TYPE = { pen: 'перо', touch: 'палец', mouse: 'мышь' };
+
+function fingerDraws(){ return set.finger === 'on' || (set.finger === 'auto' && !penSeen); }
+
+function note(e){
+  D.type = e.pointerType;
+  if (e.clientX % 1 || e.clientY % 1) D.frac = true;
+  if (e.pointerType === 'pen'){
+    if (e.tiltX || e.tiltY) D.tilt = e.tiltX + '° / ' + e.tiltY + '°';
+    else if (typeof e.altitudeAngle === 'number' && e.altitudeAngle > 0) D.tilt = Math.round(90 - e.altitudeAngle * 180 / Math.PI) + '° от вертикали';
+  }
+}
+
+function clearTail(c){
+  if (!c.box) return;
+  const b = c.box;
+  live.clearRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+  c.box = null;
+}
+
+function feed(evs, e, preds){
+  const c = cur, st = c.st, P = st.pts, n = evs.length;
+  let ordered = true, prev = c.lastT;
+  for (let i = 0; i < n; i++){
+    const t = evs[i].timeStamp - c.t0;
+    if (!(t > prev)){ ordered = false; break; }
+    prev = t;
+  }
+  const tEnd = Math.max(e.timeStamp - c.t0, c.lastT + n * 0.5);
+  const erasing = st.k === 'e';
+  if (erasing) ink.globalCompositeOperation = 'destination-out';
+  else ink.fillStyle = colorOf(st.c);
+  ink.beginPath();
+  for (let i = 0; i < n; i++){
+    const ev = evs[i];
+    const t = q1(ordered ? ev.timeStamp - c.t0 : c.lastT + (tEnd - c.lastT) * (i + 1) / n);
+    const x = q2(ev.clientX - bx), y = q2(ev.clientY - by), p = q3(ev.pressure || 0);
+    P.push(x, y, p, t);
+    if (erasing){
+      const r = st.w / 2;
+      if (c.ex === undefined) dot(ink, x, y, r); else capsule(ink, c.ex, c.ey, r, x, y, r);
+      c.ex = x; c.ey = y;
+    } else {
+      c.ik.add(x, y, p, t);
+      if (c.real){
+        if (p > 0 && (c.lo === null || p < c.lo)) c.lo = p;
+        if (c.hi === null || p > c.hi) c.hi = p;
+      }
+    }
+    c.lastT = t;
+  }
+  ink.fill();
+  if (erasing){ ink.globalCompositeOperation = 'source-over'; return; }
+  clearTail(c);
+  live.fillStyle = colorOf(st.c);
+  live.beginPath();
+  c.box = c.ik.tail(live, preds);
+  live.fill();
+}
+
+function moveRing(e){
+  if (set.tool !== 'eraser'){ ring.style.display = 'none'; return; }
+  const d = ERASER[set.size];
+  ring.style.display = 'block';
+  ring.style.width = ring.style.height = d + 'px';
+  ring.style.transform = 'translate(' + (e.clientX - bx - d / 2) + 'px,' + (e.clientY - by - d / 2) + 'px)';
+}
+
+function onDown(e){
+  note(e);
+  if (e.pointerType === 'pen') penSeen = true;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.pointerType === 'touch' && !fingerDraws()) return;
+  if (cur){
+    if (e.pointerType === 'pen' && cur.type === 'touch') finish(false);
+    else return;
+  }
+  e.preventDefault();
+  try { board.setPointerCapture(e.pointerId); } catch (_) {}
+  closePanel();
+  hint.classList.add('gone');
+  const r = board.getBoundingClientRect();
+  bx = r.left; by = r.top;
+  const erasing = set.tool === 'eraser';
+  const real = e.pointerType === 'pen';
+  const st = erasing
+    ? { k: 'e', w: ERASER[set.size], pts: [] }
+    : { k: 'p', c: set.color, w: SIZES[set.size], g: set.gain, m: set.smooth, sim: real ? 0 : 1, pts: [] };
+  cur = {
+    id: e.pointerId, type: e.pointerType, st, real, ik: erasing ? null : new Inker(ink, st),
+    t0: e.timeStamp, lastT: -1, box: null, lo: null, hi: null,
+    wall: performance.now(), pts: 0, evs: 0, ms: 0
+  };
+  feed([e], e, []);
+  moveRing(e);
+}
+
+function onMove(e){
+  if (!cur || e.pointerId !== cur.id){
+    if (e.pointerType !== 'touch') moveRing(e);
+    return;
+  }
+  const a = performance.now();
+  note(e);
+  D.p = e.pressure || 0;
+  let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+  if (!evs || !evs.length) evs = [e];
+  let preds = [];
+  if (set.predict && cur.ik && e.getPredictedEvents){
+    const pe = e.getPredictedEvents();
+    for (let i = 0; i < pe.length && i < 6; i++) preds.push([pe[i].clientX - bx, pe[i].clientY - by]);
+  }
+  feed(evs, e, preds);
+  if (cur.st.k === 'e') moveRing(e);
+  cur.pts += evs.length; cur.evs++; cur.ms += performance.now() - a;
+  rates(cur);
+}
+
+function rates(c){
+  const s = (performance.now() - c.wall) / 1000;
+  if (s < 0.15 || !c.evs) return;
+  D.rp = c.pts / s; D.re = c.evs / s; D.cost = c.ms / c.evs;
+}
+
+function finish(keep){
+  const c = cur;
+  if (!c) return;
+  cur = null;
+  clearTail(c);
+  try { board.releasePointerCapture(c.id); } catch (_) {}
+  D.p = 0;
+  if (!keep){ redrawAll(); return; }
+  if (c.ik){
+    ink.fillStyle = colorOf(c.st.c);
+    ink.beginPath(); c.ik.end(); ink.fill();
+    if (c.real){ D.lo = c.lo; D.hi = c.hi; }
+  }
+  rates(c);
+  strokes.push(c.st);
+  redo.length = 0;
+  touched();
+}
+
+function onUp(e){
+  if (!cur || e.pointerId !== cur.id) return;
+  if (cur.type === 'touch') ring.style.display = 'none';
+  finish(true);
+}
+function onCancel(e){
+  if (!cur || e.pointerId !== cur.id) return;
+  finish(cur.type !== 'touch');
+}
+
+board.addEventListener('pointerdown', onDown);
+board.addEventListener('pointermove', onMove);
+board.addEventListener('pointerup', onUp);
+board.addEventListener('pointercancel', onCancel);
+board.addEventListener('pointerleave', () => { if (!cur) ring.style.display = 'none'; });
+board.addEventListener('contextmenu', e => e.preventDefault());
+for (const t of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange']){
+  board.addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+}
+
+/* ───── Состояние, сохранение, кнопки ───── */
+
+let saveTimer = 0;
+function touched(){
+  const from = firstVisible();
+  $('undo').disabled = strokes.length === 0;
+  $('redo').disabled = redo.length === 0;
+  $('clear').disabled = strokes.length === from;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    let s;
+    try { s = JSON.stringify(strokes.slice(firstVisible())); } catch (_) { return; }
+    if (s.length < 4000000) save(INK_KEY, s);
+  }, 500);
+}
+
+function undo(){
+  if (cur || !strokes.length) return;
+  redo.push(strokes.pop());
+  redrawAll(); touched();
+}
+function redoIt(){
+  if (cur || !redo.length) return;
+  strokes.push(redo.pop());
+  redrawAll(); touched();
+}
+function clearAll(){
+  if (cur || strokes.length === firstVisible()) return;
+  strokes.push({ k: 'c' });
+  redo.length = 0;
+  redrawAll(); touched();
+}
+
+function apply(){
+  root.dataset.board = set.dark ? 'dark' : 'light';
+  board.dataset.grid = set.grid ? 'on' : 'off';
+  const pal = PALETTE[set.dark ? 'dark' : 'light'];
+  pal.forEach((c, i) => root.style.setProperty('--c' + i, c));
+  $('t-pen').setAttribute('aria-pressed', set.tool === 'pen');
+  $('t-eraser').setAttribute('aria-pressed', set.tool === 'eraser');
+  bar.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', set.tool === 'pen' && +b.dataset.c === set.color));
+  bar.querySelectorAll('.sz').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === set.size));
+  $('grid').setAttribute('aria-pressed', set.grid);
+  $('dark').setAttribute('aria-pressed', set.dark);
+  bar.classList.toggle('folded', !!set.folded);
+  $('fold').setAttribute('aria-label', set.folded ? 'Развернуть панель' : 'Свернуть панель');
+  $('fold').title = set.folded ? 'Развернуть панель' : 'Свернуть панель';
+  $('gain').value = Math.round(set.gain * 100);
+  $('gain-o').textContent = Math.round(set.gain * 100) + '%';
+  $('smooth').value = set.smooth;
+  $('smooth-o').textContent = set.smooth ? set.smooth + ' мс' : 'нет';
+  $('predict').checked = !!set.predict;
+  panel.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === set.finger));
+  if (set.tool !== 'eraser') ring.style.display = 'none';
+  save(SET_KEY, JSON.stringify(set));
+}
+
+let diagTimer = 0;
+function openPanel(){
+  panel.hidden = false;
+  $('gear').setAttribute('aria-pressed', 'true');
+  renderDiag();
+  diagTimer = setInterval(renderDiag, 150);
+}
+function closePanel(){
+  if (panel.hidden) return;
+  panel.hidden = true;
+  $('gear').setAttribute('aria-pressed', 'false');
+  clearInterval(diagTimer);
+}
+
+const HAS_COAL = typeof PointerEvent !== 'undefined' && 'getCoalescedEvents' in PointerEvent.prototype;
+const HAS_PRED = typeof PointerEvent !== 'undefined' && 'getPredictedEvents' in PointerEvent.prototype;
+
+function diagRows(){
+  return [
+    ['Указатель', TYPE[D.type] || '—'],
+    ['Нажим в последнем штрихе', D.hi === null ? '—' : (D.lo === null ? 0 : D.lo).toFixed(2) + ' – ' + D.hi.toFixed(2)],
+    ['Наклон', D.tilt || '—'],
+    ['Точек в секунду', D.rp ? Math.round(D.rp) : '—'],
+    ['Событий в секунду', D.re ? Math.round(D.re) : '—'],
+    ['Обработка события', D.re ? D.cost.toFixed(2) + ' мс' : '—'],
+    ['Промежуточные точки', HAS_COAL ? 'есть' : 'нет'],
+    ['Предсказанные точки', HAS_PRED ? 'есть' : 'нет'],
+    ['Дробные координаты', D.type ? (D.frac ? 'да' : 'нет') : '—'],
+    ['Плотность экрана', '×' + (window.devicePixelRatio || 1)]
+  ];
+}
+function renderDiag(){
+  const ids = ['d-type', 'd-range', 'd-tilt', 'd-rp', 'd-re', 'd-cost', 'd-coal', 'd-pred', 'd-frac', 'd-dpr'];
+  diagRows().forEach((r, i) => { $(ids[i]).textContent = r[1]; });
+  $('d-p').textContent = D.p.toFixed(2);
+  $('d-bar').style.width = Math.round(clamp01(D.p) * 100) + '%';
+}
+
+bar.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.c !== undefined){ set.color = +b.dataset.c; set.tool = 'pen'; }
+  else if (b.dataset.s !== undefined) set.size = +b.dataset.s;
+  else switch (b.id){
+    case 't-pen': set.tool = 'pen'; break;
+    case 't-eraser': set.tool = 'eraser'; break;
+    case 'undo': undo(); return;
+    case 'redo': redoIt(); return;
+    case 'clear': clearAll(); return;
+    case 'grid': set.grid = !set.grid; break;
+    case 'dark': set.dark = !set.dark; apply(); redrawAll(); return;
+    case 'gear': if (panel.hidden) openPanel(); else closePanel(); return;
+    case 'full': toggleFull(); return;
+    case 'fold': set.folded = !set.folded; if (set.folded) closePanel(); break;
+  }
+  apply();
+});
+
+$('gain').addEventListener('input', e => { set.gain = +e.target.value / 100; apply(); });
+$('smooth').addEventListener('input', e => { set.smooth = +e.target.value; apply(); });
+$('predict').addEventListener('change', e => { set.predict = e.target.checked; apply(); });
+panel.querySelector('.seg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b){ set.finger = b.dataset.f; apply(); }
+});
+
+$('copy').addEventListener('click', () => {
+  const text = diagRows().map(r => r[0] + ': ' + r[1]).join('\n') +
+    '\nВлияние нажима: ' + Math.round(set.gain * 100) + '%' +
+    '\nСглаживание: ' + set.smooth + ' мс' +
+    '\nПредсказание линии: ' + (set.predict ? 'включено' : 'выключено') +
+    '\nБраузер: ' + navigator.userAgent;
+  const done = ok => {
+    $('copy').textContent = ok ? 'Скопировано' : 'Не удалось скопировать';
+    setTimeout(() => { $('copy').textContent = 'Скопировать отчёт'; }, 1800);
+  };
+  try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); }
+  catch (_) { done(false); }
+});
+
+function toggleFull(){
+  const d = document, el = d.documentElement;
+  try {
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else {
+      const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      if (p && p.catch) p.catch(() => {});
+    }
+  } catch (_) {}
+}
+if (!(root.requestFullscreen || root.webkitRequestFullscreen)) $('full').hidden = true;
+
+window.addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if ((e.metaKey || e.ctrlKey) && (k === 'z' || k === 'я')){
+    e.preventDefault();
+    if (e.shiftKey) redoIt(); else undo();
+  } else if (!e.metaKey && !e.ctrlKey && !e.altKey){
+    if (k === 'p' || k === 'з'){ set.tool = 'pen'; apply(); }
+    else if (k === 'e' || k === 'у'){ set.tool = 'eraser'; apply(); }
+    else if (k === 'escape') closePanel();
+  }
+});
+
+let raf = 0;
+if (typeof ResizeObserver !== 'undefined'){
+  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); }).observe(board);
+} else {
+  window.addEventListener('resize', fit);
+}
+
+apply();
+fit();
+touched();
+if (strokes.length > firstVisible()) hint.classList.add('gone');
+})();
+</script>
+</body>
+</html>
