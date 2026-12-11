@@ -699,6 +699,7 @@ function finish(keep){
   redo.length = 0;
   if (insertItem(c.st) === 2) scheduleRedraw();
   touched();
+  autoReport();
 }
 
 function onUp(e){
@@ -970,7 +971,7 @@ function showLink(){
 /* Та же «комната», но через сервер на своём компьютере (server.js): он просто пересылает сообщения. */
 function localRoom(){
   const H = {}, peersH = [], connH = [];
-  let ws = null, ok = false, me = '', list = [], retry = 0;
+  let ws = null, ok = false, me = '', list = [], retry = 0, savedWait = null;
   const mine = {};
   const firePeers = () => {
     const peers = list.map(p => ({
@@ -991,6 +992,8 @@ function localRoom(){
       if (!m) return;
       if (m.t === 'hi'){ me = String(m.peer); retry = 0; say({ t: 'presence', patch: mine }); setOk(true); }
       else if (m.t === 'peers'){ list = Array.isArray(m.peers) ? m.peers.filter(p => p && typeof p.peer === 'string') : []; firePeers(); }
+      else if (m.t === 'saved'){ if (savedWait){ const f = savedWait; savedWait = null; f(); } }
+      else if (m.t === 'reload'){ setTimeout(() => location.reload(), cur ? 2500 : 200); }
       else if (m.t === 'msg' && typeof m.topic === 'string'){
         const msg = { topic: m.topic, data: m.data, peer: String(m.peer), by: null, isMe: true, sameTab: false, kind: 'viewer', guest: false };
         (H[m.topic] || []).forEach(h => h(msg));
@@ -1006,8 +1009,26 @@ function localRoom(){
     presence(patch){ Object.assign(mine, patch); say({ t: 'presence', patch: mine }); return Promise.resolve(); },
     onPeers(h){ peersH.push(h); return () => {}; },
     connected(){ return ok; },
-    onConnection(h){ connH.push(h); setTimeout(() => h(ok), 0); return () => {}; }
+    onConnection(h){ connH.push(h); setTimeout(() => h(ok), 0); return () => {}; },
+    /* Отчёт о пере уходит на сервер по тому же каналу, что и штрихи; сервер отвечает «saved». */
+    report(text){
+      return new Promise((done, fail) => {
+        if (!ok){ fail(); return; }
+        savedWait = done;
+        say({ t: 'report', text });
+        setTimeout(() => { if (savedWait === done){ savedWait = null; fail(); } }, 2500);
+      });
+    }
   };
+}
+
+let lastAuto = 0;
+function autoReport(){
+  if (!LOCAL || !net.room || !net.room.report) return;
+  const now = Date.now();
+  if (now - lastAuto < 3000) return;
+  lastAuto = now;
+  net.room.report(reportText()).catch(() => {});
 }
 
 function showAddr(){
@@ -1198,25 +1219,32 @@ function copyText(text){
   });
 }
 
-$('copy').addEventListener('click', () => {
-  const text = diagRows().map(r => r[0] + ': ' + r[1]).join('\n') +
+function reportText(){
+  return diagRows().map(r => r[0] + ': ' + r[1]).join('\n') +
     '\nВлияние нажима: ' + Math.round(set.gain * 100) + '%' +
     '\nСглаживание: ' + set.smooth + ' мс' +
     '\nПредсказание линии: ' + (set.predict ? 'включено' : 'выключено') +
     '\nАдрес: ' + location.protocol + '//' + location.host +
     '\nБраузер: ' + navigator.userAgent;
+}
+
+$('copy').addEventListener('click', () => {
+  const text = reportText();
   const say = msg => {
     $('copy').textContent = msg;
     setTimeout(() => { $('copy').textContent = COPY_LABEL; }, 2200);
   };
-  const copy = () => {
+  if (!LOCAL){
     let p;
     try { p = copyText(text); } catch (_) { p = Promise.reject(); }
     p.then(() => say('Скопировано'), () => say('Не удалось скопировать'));
-  };
-  if (!LOCAL){ copy(); return; }
-  fetch('/report', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text })
-    .then(r => { if (r.ok) say('Отправлено на Mac'); else copy(); }, copy);
+    return;
+  }
+  const sent = () => say('Отправлено на Mac');
+  const fail = () => say('Не удалось отправить');
+  const viaHttp = () => fetch('/report', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text })
+    .then(r => { if (r.ok) sent(); else fail(); }, fail);
+  if (net.room && net.room.report) net.room.report(text).then(sent, viaHttp); else viaHttp();
 });
 
 function toggleFull(){
