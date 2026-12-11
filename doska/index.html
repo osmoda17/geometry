@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Доска для уроков</title>
-<meta name="claude:search" content="Доска для письма пером на планшете: линия меняет толщину от нажима, как в приложениях для рукописных заметок. Есть перо пяти цветов и трёх толщин, ластик, отмена, клетка и тёмная меловая доска. В настройках видно, что перо передаёт странице: нажим, наклон, частоту точек. Белая доска на весь экран с плавающей панелью инструментов сверху.">
+<meta name="claude:search" content="Доска для письма пером на планшете: линия меняет толщину от нажима, как в приложениях для рукописных заметок. Есть перо пяти цветов и трёх толщин, ластик, отмена, клетка и тёмная меловая доска. В настройках видно, что перо передаёт странице: нажим, наклон, частоту точек. Если открыть доску на двух устройствах, написанное на одном сразу появляется на другом. Белый лист по центру экрана с плавающей панелью инструментов сверху.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Доска">
@@ -13,8 +13,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* Доска на весь экран; плавающая панель-пилюля сверху по центру; настройки выпадают под ней. */
+  /* Лист 3:2 по центру экрана, одинаковый на всех устройствах; плавающая панель-пилюля сверху; настройки выпадают под ней. */
   --paper:#FFFFFF;
+  --desk:#E4E8F1;
   --rule:#DCE2F0;
   --chrome:#F7F8FC;
   --line:#CFD6E7;
@@ -30,6 +31,7 @@
 }
 :root[data-board="dark"]{
   --paper:#17221E;
+  --desk:#0F1714;
   --rule:#293832;
   --chrome:#22302B;
   --line:#3B4D46;
@@ -44,7 +46,7 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{
-  background:var(--paper);color:var(--text);font-family:var(--font-ui);
+  background:var(--desk);color:var(--text);font-family:var(--font-ui);
   overflow:hidden;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
@@ -53,16 +55,20 @@ body{
 
 #board{
   position:fixed;inset:0;touch-action:none;cursor:crosshair;
-  background-color:var(--paper);
+  background-color:var(--desk);
 }
-#board[data-grid="on"]{
+#page{
+  position:absolute;overflow:hidden;background-color:var(--paper);
+  box-shadow:0 0 0 1px var(--line),0 10px 40px rgba(26,35,64,.10);
+}
+#page[data-grid="on"]{
   background-image:
     linear-gradient(var(--rule) 1px,transparent 1px),
     linear-gradient(90deg,var(--rule) 1px,transparent 1px);
-  background-size:25px 25px;
+  background-size:var(--cell,25px) var(--cell,25px);
   background-position:-1px -1px;
 }
-#board canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#page canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 #ring{
   position:absolute;left:0;top:0;border:1.5px solid var(--muted);border-radius:50%;
   pointer-events:none;display:none;will-change:transform;
@@ -102,6 +108,12 @@ body{
 .sw[aria-pressed="true"]{background:transparent}
 .sw[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--accent)}
 .sz i{display:block;border-radius:50%;background:currentColor}
+#link{
+  flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 6px 0 4px;
+  color:var(--muted);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+#link.on{color:var(--accent)}
+#link svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 #panel{
   position:fixed;top:72px;left:50%;transform:translateX(-50%);
@@ -143,13 +155,15 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 </head>
 <body>
 
-<div id="board" data-grid="on">
-  <canvas id="ink"></canvas>
-  <canvas id="live"></canvas>
-  <div id="ring"></div>
-  <div id="hint">
-    <p class="h">Пишите пером</p>
-    <p>Нажим меняет толщину линии. Пока в руке перо, ладонь и пальцы следов не оставляют.</p>
+<div id="board">
+  <div id="page" data-grid="on">
+    <canvas id="ink"></canvas>
+    <canvas id="live"></canvas>
+    <div id="ring"></div>
+    <div id="hint">
+      <p class="h">Пишите пером</p>
+      <p>Нажим меняет толщину линии. Пока в руке перо, ладонь и пальцы следов не оставляют.</p>
+    </div>
   </div>
 </div>
 
@@ -194,6 +208,7 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
   <button class="b" id="full" type="button" aria-label="Во весь экран" title="Во весь экран">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></svg>
   </button>
+  <span id="link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="12" height="8.5" rx="1.5"/><rect x="11" y="11.5" width="10" height="7.5" rx="1.5"/></svg><b id="link-n">1</b></span>
   <button class="b" id="fold" type="button" aria-label="Свернуть панель" title="Свернуть панель">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
   </button>
@@ -239,6 +254,7 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     <dt>Предсказанные точки</dt><dd id="d-pred">—</dd>
     <dt>Дробные координаты</dt><dd id="d-frac">—</dd>
     <dt>Плотность экрана</dt><dd id="d-dpr">—</dd>
+    <dt>Устройств на связи</dt><dd id="d-net">—</dd>
   </dl>
   <button class="copy" id="copy" type="button">Скопировать отчёт</button>
 </div>
@@ -249,10 +265,12 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
-const board = $('board'), ring = $('ring'), hint = $('hint'), bar = $('bar'), panel = $('panel');
+const board = $('board'), page = $('page'), ring = $('ring'), hint = $('hint');
+const bar = $('bar'), panel = $('panel'), link = $('link');
 const ink = $('ink').getContext('2d');
 const live = $('live').getContext('2d');
 const TAU = Math.PI * 2;
+const PW = 1200, PH = 800;   /* размер листа в условных единицах, одинаковый на всех устройствах */
 
 const PALETTE = {
   light: ['#1B2236', '#1F3FCC', '#D0312D', '#1B8A4B', '#E07B00'],
@@ -260,24 +278,88 @@ const PALETTE = {
 };
 const SIZES  = [2.2, 3.6, 6.5];
 const ERASER = [18, 34, 60];
-const SET_KEY = 'doska.settings.v1', INK_KEY = 'doska.ink.v1';
+const SET_KEY = 'doska.settings.v1', INK_KEY = 'doska.ink.v1', GONE_KEY = 'doska.gone.v1';
 
 function load(k){ try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (_) { return null; } }
 function save(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }
 
 const set = Object.assign(
-  { tool: 'pen', color: 0, size: 1, gain: 0.8, smooth: 10, predict: true, finger: 'auto', grid: true, dark: false, folded: false },
+  { tool: 'pen', color: 0, size: 1, gain: 0.8, smooth: 10, predict: true, finger: 'auto', grid: true, dark: false, folded: false, bgT: 0 },
   load(SET_KEY) || {}
 );
-let strokes = load(INK_KEY);
-if (!Array.isArray(strokes)) strokes = [];
-const redo = [];
 
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
-const q1 = v => Math.round(v * 10) / 10;
-const q2 = v => Math.round(v * 100) / 100;
-const q3 = v => Math.round(v * 1000) / 1000;
+const qx = v => Math.round(v * 16) / 16;
+const qp = v => Math.round(v * 1000) / 1000;
+const qt = v => Math.round(v * 2) / 2;
 const colorOf = i => PALETTE[set.dark ? 'dark' : 'light'][i] || PALETTE.light[0];
+const numIn = (v, lo, hi, def) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : def;
+
+/* ───── Содержимое доски: штрихи, ластик и отметки «стёрто всё», упорядоченные по времени ───── */
+
+const items = [];
+const byId = new Map();
+const gone = new Map();      /* удалённые отменой: id → когда */
+const redo = [];
+let lastTs = 0, seq = 0;
+const SALT = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+const newId = () => SALT + (seq++).toString(36);
+const nextTs = () => (lastTs = Math.max(Date.now(), lastTs + 1));
+
+function clean(it, remote){
+  if (!it || typeof it !== 'object') return null;
+  if (typeof it.id !== 'string' || !/^[a-z0-9]{4,24}$/.test(it.id)) return null;
+  let ts = Number(it.ts);
+  if (!isFinite(ts) || ts < 0) return null;
+  if (remote) ts = Math.min(ts, Date.now() + 60000);
+  if (it.k === 'c') return { id: it.id, ts, k: 'c' };
+  if (it.k !== 'p' && it.k !== 'e') return null;
+  const P = it.pts;
+  if (!Array.isArray(P) || P.length < 4 || P.length % 4 || P.length > 160000) return null;
+  for (let i = 0; i < P.length; i++) if (typeof P[i] !== 'number' || !isFinite(P[i])) return null;
+  const w = numIn(it.w, 0.5, 200, 3.6);
+  if (it.k === 'e') return { id: it.id, ts, k: 'e', w, pts: P };
+  return {
+    id: it.id, ts, k: 'p', c: numIn(it.c, 0, 4, 0) | 0, w,
+    g: numIn(it.g, 0, 1, 0.8), m: numIn(it.m, 0, 60, 10), sim: it.sim ? 1 : 0, pts: P
+  };
+}
+
+/* 0 — уже есть или удалён, 1 — добавлен в конец, 2 — вставлен в середину (нужна перерисовка) */
+function insertItem(it){
+  if (byId.has(it.id) || gone.has(it.id)) return 0;
+  byId.set(it.id, it);
+  if (it.ts > lastTs) lastTs = it.ts;
+  let i = items.length;
+  while (i > 0 && (items[i - 1].ts > it.ts || (items[i - 1].ts === it.ts && items[i - 1].id > it.id))) i--;
+  items.splice(i, 0, it);
+  return i === items.length - 1 ? 1 : 2;
+}
+
+function removeItem(id, ts){
+  gone.set(id, ts || Date.now());
+  const it = byId.get(id);
+  if (!it) return null;
+  byId.delete(id);
+  items.splice(items.indexOf(it), 1);
+  return it;
+}
+
+function firstVisible(){
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].k === 'c') return i + 1;
+  return 0;
+}
+
+{
+  const g = load(GONE_KEY);
+  if (Array.isArray(g)) for (const e of g) if (Array.isArray(e) && typeof e[0] === 'string') gone.set(e[0], +e[1] || 0);
+  const saved = load(INK_KEY);
+  if (Array.isArray(saved)) saved.forEach((it, i) => {
+    if (it && typeof it === 'object' && !it.id){ it.id = newId(); it.ts = 1e12 + i; }
+    const c = clean(it, false);
+    if (c) insertItem(c);
+  });
+}
 
 /* ───── Геометрия линии: цепочка «капсул» одной ориентации, заливка одним контуром ───── */
 
@@ -386,23 +468,27 @@ class Inker {
   end(){ this.tip(this.ctx); }
 }
 
-/* ───── Отрисовка сохранённых штрихов ───── */
+/* ───── Отрисовка ───── */
 
-let W = 0, H = 0, dpr = 1, bx = 0, by = 0;
+let scale = 1, dpr = 1, bx = 0, by = 0;
+
+function eraseRun(ctx, st, from, state){
+  const P = st.pts, r = st.w / 2;
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  for (let i = from; i < P.length; i += 4){
+    if (state.ex === undefined) dot(ctx, P[i], P[i + 1], r);
+    else capsule(ctx, state.ex, state.ey, r, P[i], P[i + 1], r);
+    state.ex = P[i]; state.ey = P[i + 1];
+  }
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+}
 
 function drawStroke(ctx, st){
   const P = st.pts;
   if (!P || P.length < 4) return;
-  if (st.k === 'e'){
-    const r = st.w / 2;
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    dot(ctx, P[0], P[1], r);
-    for (let i = 4; i < P.length; i += 4) capsule(ctx, P[i - 4], P[i - 3], r, P[i], P[i + 1], r);
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-    return;
-  }
+  if (st.k === 'e'){ eraseRun(ctx, st, 0, {}); return; }
   ctx.fillStyle = colorOf(st.c);
   ctx.beginPath();
   const ik = new Inker(ctx, st);
@@ -411,44 +497,56 @@ function drawStroke(ctx, st){
   ctx.fill();
 }
 
-function firstVisible(){
-  for (let i = strokes.length - 1; i >= 0; i--) if (strokes[i].k === 'c') return i + 1;
-  return 0;
+/* Незаконченный штрих (свой или чужой) после полной перерисовки рисуется заново до текущей точки. */
+function replay(o){
+  const st = o.st, P = st.pts;
+  if (st.k === 'e'){ o.ex = undefined; if (P.length) eraseRun(ink, st, 0, o); return; }
+  o.ik = new Inker(ink, st);
+  ink.fillStyle = colorOf(st.c);
+  ink.beginPath();
+  for (let i = 0; i < P.length; i += 4) o.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
+  ink.fill();
 }
 
 function redrawAll(){
+  ink.save();
+  ink.setTransform(1, 0, 0, 1, 0, 0);
   ink.globalCompositeOperation = 'source-over';
-  ink.clearRect(0, 0, W, H);
-  for (let i = firstVisible(); i < strokes.length; i++){
-    try { drawStroke(ink, strokes[i]); } catch (_) {}
+  ink.clearRect(0, 0, ink.canvas.width, ink.canvas.height);
+  ink.restore();
+  for (let i = firstVisible(); i < items.length; i++){
+    try { drawStroke(ink, items[i]); } catch (_) {}
   }
+  for (const L of net.live.values()) replay(L);
+  if (cur) replay(cur);
+  if (items.length > firstVisible() || net.live.size) hint.classList.add('gone');
+}
+
+let redrawRaf = 0;
+function scheduleRedraw(){
+  if (redrawRaf) return;
+  redrawRaf = requestAnimationFrame(() => { redrawRaf = 0; redrawAll(); });
 }
 
 function fit(){
   const r = board.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return;
   const d = Math.min(window.devicePixelRatio || 1, 3);
-  bx = r.left; by = r.top;
-  if (r.width === W && r.height === H && d === dpr && ink.canvas.width > 1) return;
-  dpr = d; W = r.width; H = r.height;
+  const s = Math.min(r.width / PW, r.height / PH);
+  const w = PW * s, h = PH * s, left = (r.width - w) / 2, top = (r.height - h) / 2;
+  page.style.left = left + 'px'; page.style.top = top + 'px';
+  page.style.width = w + 'px'; page.style.height = h + 'px';
+  page.style.setProperty('--cell', (25 * s) + 'px');
+  bx = r.left + left; by = r.top + top;
+  if (s === scale && d === dpr && ink.canvas.width > 1 && ink.canvas.width === Math.round(w * d)) return;
+  scale = s; dpr = d;
   for (const c of [ink, live]){
-    c.canvas.width = Math.max(1, Math.round(W * dpr));
-    c.canvas.height = Math.max(1, Math.round(H * dpr));
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.canvas.width = Math.max(1, Math.round(w * d));
+    c.canvas.height = Math.max(1, Math.round(h * d));
+    c.setTransform(d * s, 0, 0, d * s, 0, 0);
   }
+  if (cur) cur.box = null;
   redrawAll();
-  if (!cur) return;
-  /* Размер изменился посреди штриха: дорисовываем его заново, не обрывая. */
-  cur.box = null;
-  if (cur.ik){
-    const P = cur.st.pts;
-    cur.ik = new Inker(ink, cur.st);
-    ink.fillStyle = colorOf(cur.st.c);
-    ink.beginPath();
-    for (let i = 0; i < P.length; i += 4) cur.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
-    ink.fill();
-  } else {
-    drawStroke(ink, cur.st);
-  }
 }
 
 /* ───── Ввод ───── */
@@ -477,7 +575,7 @@ function clearTail(c){
 }
 
 function feed(evs, e, preds){
-  const c = cur, st = c.st, P = st.pts, n = evs.length;
+  const c = cur, st = c.st, P = st.pts, n = evs.length, from = P.length;
   let ordered = true, prev = c.lastT;
   for (let i = 0; i < n; i++){
     const t = evs[i].timeStamp - c.t0;
@@ -486,19 +584,13 @@ function feed(evs, e, preds){
   }
   const tEnd = Math.max(e.timeStamp - c.t0, c.lastT + n * 0.5);
   const erasing = st.k === 'e';
-  if (erasing) ink.globalCompositeOperation = 'destination-out';
-  else ink.fillStyle = colorOf(st.c);
-  ink.beginPath();
+  if (!erasing){ ink.fillStyle = colorOf(st.c); ink.beginPath(); }
   for (let i = 0; i < n; i++){
     const ev = evs[i];
-    const t = q1(ordered ? ev.timeStamp - c.t0 : c.lastT + (tEnd - c.lastT) * (i + 1) / n);
-    const x = q2(ev.clientX - bx), y = q2(ev.clientY - by), p = q3(ev.pressure || 0);
+    const t = qt(ordered ? ev.timeStamp - c.t0 : c.lastT + (tEnd - c.lastT) * (i + 1) / n);
+    const x = qx((ev.clientX - bx) / scale), y = qx((ev.clientY - by) / scale), p = qp(ev.pressure || 0);
     P.push(x, y, p, t);
-    if (erasing){
-      const r = st.w / 2;
-      if (c.ex === undefined) dot(ink, x, y, r); else capsule(ink, c.ex, c.ey, r, x, y, r);
-      c.ex = x; c.ey = y;
-    } else {
+    if (!erasing){
       c.ik.add(x, y, p, t);
       if (c.real){
         if (p > 0 && (c.lo === null || p < c.lo)) c.lo = p;
@@ -507,8 +599,8 @@ function feed(evs, e, preds){
     }
     c.lastT = t;
   }
+  if (erasing){ eraseRun(ink, st, from, c); return; }
   ink.fill();
-  if (erasing){ ink.globalCompositeOperation = 'source-over'; return; }
   clearTail(c);
   live.fillStyle = colorOf(st.c);
   live.beginPath();
@@ -518,7 +610,7 @@ function feed(evs, e, preds){
 
 function moveRing(e){
   if (set.tool !== 'eraser'){ ring.style.display = 'none'; return; }
-  const d = ERASER[set.size];
+  const d = ERASER[set.size] * scale;
   ring.style.display = 'block';
   ring.style.width = ring.style.height = d + 'px';
   ring.style.transform = 'translate(' + (e.clientX - bx - d / 2) + 'px,' + (e.clientY - by - d / 2) + 'px)';
@@ -537,18 +629,19 @@ function onDown(e){
   try { board.setPointerCapture(e.pointerId); } catch (_) {}
   closePanel();
   hint.classList.add('gone');
-  const r = board.getBoundingClientRect();
+  const r = page.getBoundingClientRect();
   bx = r.left; by = r.top;
   const erasing = set.tool === 'eraser';
   const real = e.pointerType === 'pen';
   const st = erasing
-    ? { k: 'e', w: ERASER[set.size], pts: [] }
-    : { k: 'p', c: set.color, w: SIZES[set.size], g: set.gain, m: set.smooth, sim: real ? 0 : 1, pts: [] };
-  cur = {
+    ? { id: newId(), ts: nextTs(), k: 'e', w: ERASER[set.size], pts: [] }
+    : { id: newId(), ts: nextTs(), k: 'p', c: set.color, w: SIZES[set.size], g: set.gain, m: set.smooth, sim: real ? 0 : 1, pts: [] };
+  const c = cur = {
     id: e.pointerId, type: e.pointerType, st, real, ik: erasing ? null : new Inker(ink, st),
-    t0: e.timeStamp, lastT: -1, box: null, lo: null, hi: null,
-    wall: performance.now(), pts: 0, evs: 0, ms: 0
+    t0: e.timeStamp, lastT: -1, box: null, lo: null, hi: null, ex: undefined, ey: 0,
+    wall: performance.now(), pts: 0, evs: 0, ms: 0, sent: 0, timer: 0
   };
+  c.timer = setInterval(() => flushCur(c, false), 50);
   feed([e], e, []);
   moveRing(e);
 }
@@ -563,10 +656,10 @@ function onMove(e){
   D.p = e.pressure || 0;
   let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
   if (!evs || !evs.length) evs = [e];
-  let preds = [];
+  const preds = [];
   if (set.predict && cur.ik && e.getPredictedEvents){
     const pe = e.getPredictedEvents();
-    for (let i = 0; i < pe.length && i < 6; i++) preds.push([pe[i].clientX - bx, pe[i].clientY - by]);
+    for (let i = 0; i < pe.length && i < 6; i++) preds.push([(pe[i].clientX - bx) / scale, (pe[i].clientY - by) / scale]);
   }
   feed(evs, e, preds);
   if (cur.st.k === 'e') moveRing(e);
@@ -584,18 +677,24 @@ function finish(keep){
   const c = cur;
   if (!c) return;
   cur = null;
+  clearInterval(c.timer);
   clearTail(c);
   try { board.releasePointerCapture(c.id); } catch (_) {}
   D.p = 0;
-  if (!keep){ redrawAll(); return; }
+  if (!keep){
+    if (c.sent) push('rm', { id: c.st.id }, true);
+    redrawAll();
+    return;
+  }
   if (c.ik){
     ink.fillStyle = colorOf(c.st.c);
     ink.beginPath(); c.ik.end(); ink.fill();
     if (c.real){ D.lo = c.lo; D.hi = c.hi; }
   }
   rates(c);
-  strokes.push(c.st);
+  flushCur(c, true);
   redo.length = 0;
+  if (insertItem(c.st) === 2) scheduleRedraw();
   touched();
 }
 
@@ -619,42 +718,319 @@ for (const t of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange']){
   board.addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }
 
+/* ───── Связь между устройствами, на которых открыта эта доска ─────
+   ink  — штрих по мере рисования, порциями;  blob — готовые штрихи и список удалённых, кусками;
+   rm   — удалить по id;  need — «пришлите штрих целиком»;  dig — отпечаток доски для сверки. */
+
+const net = {
+  room: null, hi: [], lo: [], timer: 0, others: 0,
+  live: new Map(), parts: new Map(), wanted: new Set(),
+  lastSync: 0, backoff: 5000
+};
+
+function push(topic, data, hi){
+  if (!net.room) return;
+  const q = hi ? net.hi : net.lo;
+  if (q.length > 3000) q.length = 0;
+  q.push([topic, data]);
+  if (!net.timer){ net.timer = setInterval(tick, 45); tick(); }
+}
+function tick(){
+  if (!net.room){ clearInterval(net.timer); net.timer = 0; net.hi.length = net.lo.length = 0; return; }
+  if (!net.room.connected()) return;
+  const m = net.hi.shift() || net.lo.shift();
+  if (!m){ clearInterval(net.timer); net.timer = 0; return; }
+  try { net.room.emit(m[0], m[1]).catch(() => {}); } catch (_) {}
+}
+
+function encPts(P, from, to){
+  const out = [];
+  let X = 0, Y = 0, Q = 0, T = 0;
+  for (let i = from; i < to; i += 4){
+    const x = Math.round(P[i] * 16), y = Math.round(P[i + 1] * 16), q = Math.round(P[i + 2] * 1000), t = Math.round(P[i + 3] * 2);
+    out.push(x - X, y - Y, q - Q, t - T);
+    X = x; Y = y; Q = q; T = t;
+  }
+  return out;
+}
+function decPts(d, P){
+  if (!Array.isArray(d) || d.length % 4 || d.length > 160000) return false;
+  let X = 0, Y = 0, Q = 0, T = 0;
+  for (let i = 0; i < d.length; i += 4){
+    for (let j = 0; j < 4; j++) if (typeof d[i + j] !== 'number' || !isFinite(d[i + j]) || Math.abs(d[i + j]) > 1e9) return false;
+    X += d[i]; Y += d[i + 1]; Q += d[i + 2]; T += d[i + 3];
+    P.push(X / 16, Y / 16, Q / 1000, T / 2);
+  }
+  return true;
+}
+
+const head = st => st.k === 'e' ? { k: 'e', w: st.w } : { k: 'p', w: st.w, c: st.c, g: st.g, m: st.m, s: st.sim };
+
+function wire(it){
+  if (it.k === 'c') return { id: it.id, ts: it.ts, k: 'c' };
+  return Object.assign({ id: it.id, ts: it.ts, d: encPts(it.pts, 0, it.pts.length) }, head(it));
+}
+function unwire(w){
+  if (!w || typeof w !== 'object') return null;
+  if (w.k === 'c') return clean(w, true);
+  const pts = [];
+  if (!decPts(w.d, pts)) return null;
+  return clean({ id: w.id, ts: w.ts, k: w.k, w: w.w, c: w.c, g: w.g, m: w.m, sim: w.s, pts }, true);
+}
+
+function flushCur(c, end){
+  if (!net.room) return;
+  const P = c.st.pts;
+  for (;;){
+    const to = Math.min(P.length, c.sent + 640);
+    const last = end && to === P.length;
+    if (to === c.sent && !last) return;
+    push('ink', { id: c.st.id, ts: c.st.ts, h: head(c.st), i: c.sent / 4, d: encPts(P, c.sent, to), e: last ? 1 : 0 }, true);
+    c.sent = to;
+    if (last || to === P.length) return;
+  }
+}
+
+function sendBlob(obj){
+  const s = JSON.stringify(obj).replace(/"/g, "'");
+  const n = Math.ceil(s.length / 3400), x = newId();
+  for (let i = 0; i < n; i++) push('blob', { x, i, n, d: s.substr(i * 3400, 3400) }, false);
+}
+function sendState(list, tomb){
+  let group = [], size = 0;
+  const flush = () => {
+    if (!group.length && !tomb) return;
+    sendBlob({ it: group, gone: tomb || [] });
+    tomb = null; group = []; size = 0;
+  };
+  for (const it of list){
+    const w = wire(it), s = JSON.stringify(w).length;
+    if (size + s > 20000 && group.length) flush();
+    group.push(w); size += s;
+  }
+  flush();
+}
+function sendFull(){
+  const tomb = [...gone].sort((a, b) => b[1] - a[1]).slice(0, 300);
+  sendState(items.slice(Math.max(0, firstVisible() - 1)), tomb.length ? tomb : null);
+}
+
+function hashStr(s){
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h | 0;
+}
+function digest(){
+  let h = 0, n = 0;
+  for (let i = Math.max(0, firstVisible() - 1); i < items.length; i++){ h ^= hashStr(items[i].id); n++; }
+  return n + ':' + (h >>> 0).toString(36);
+}
+
+function onInk(m){
+  if (m.sameTab) return;
+  const a = m.data;
+  if (!a || typeof a.id !== 'string' || !/^[a-z0-9]{4,24}$/.test(a.id)) return;
+  if (typeof a.i !== 'number' || !Array.isArray(a.d)) return;
+  if (net.wanted.has(a.id)){
+    if (a.e){ net.wanted.delete(a.id); push('need', { id: a.id }, true); }
+    return;
+  }
+  if (byId.has(a.id) || gone.has(a.id)) return;
+  let L = net.live.get(a.id);
+  const lost = () => {
+    net.live.delete(a.id);
+    if (a.e) push('need', { id: a.id }, true); else net.wanted.add(a.id);
+    scheduleRedraw();
+  };
+  if (!L){
+    if (a.i !== 0){ lost(); return; }
+    const h = a.h || {};
+    const st = h.k === 'e'
+      ? { id: a.id, ts: Math.min(numIn(a.ts, 0, 1e15, Date.now()), Date.now() + 60000), k: 'e', w: numIn(h.w, 0.5, 200, 34), pts: [] }
+      : { id: a.id, ts: Math.min(numIn(a.ts, 0, 1e15, Date.now()), Date.now() + 60000), k: 'p', c: numIn(h.c, 0, 4, 0) | 0,
+          w: numIn(h.w, 0.5, 200, 3.6), g: numIn(h.g, 0, 1, 0.8), m: numIn(h.m, 0, 60, 10), sim: h.s ? 1 : 0, pts: [] };
+    L = { st, ik: st.k === 'p' ? new Inker(ink, st) : null, n: 0, ex: undefined, ey: 0, t: 0 };
+    net.live.set(a.id, L);
+    hint.classList.add('gone');
+  }
+  if (a.i !== L.n){ lost(); return; }
+  const st = L.st, P = st.pts, from = P.length;
+  if (a.d.length > 800 || P.length > 160000 || !decPts(a.d, P)){ lost(); return; }
+  L.t = Date.now();
+  L.n = P.length / 4;
+  if (st.k === 'e'){
+    if (P.length > from) eraseRun(ink, st, from, L);
+  } else {
+    ink.fillStyle = colorOf(st.c);
+    ink.beginPath();
+    for (let i = from; i < P.length; i += 4) L.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
+    if (a.e && P.length) L.ik.end();
+    ink.fill();
+  }
+  if (a.e){
+    net.live.delete(a.id);
+    if (P.length >= 4 && insertItem(st) === 2) scheduleRedraw();
+    touched();
+  }
+}
+
+function onBlob(m){
+  if (m.sameTab) return;
+  const a = m.data;
+  if (!a || typeof a.x !== 'string' || typeof a.d !== 'string' || a.d.length > 3600) return;
+  const n = a.n | 0, i = a.i | 0;
+  if (n < 1 || n > 600 || i < 0 || i >= n) return;
+  const now = Date.now();
+  for (const [k, v] of net.parts) if (now - v.t > 60000) net.parts.delete(k);
+  let x = net.parts.get(a.x);
+  if (!x){ x = { n, got: 0, d: new Array(n), t: now }; net.parts.set(a.x, x); }
+  if (x.n !== n || x.d[i] !== undefined) return;
+  x.d[i] = a.d; x.got++; x.t = now;
+  if (x.got < n) return;
+  net.parts.delete(a.x);
+  let obj;
+  try { obj = JSON.parse(x.d.join('').replace(/'/g, '"')); } catch (_) { return; }
+  if (!obj || typeof obj !== 'object') return;
+  let changed = false;
+  if (Array.isArray(obj.gone)) for (const e of obj.gone.slice(0, 400)){
+    if (!Array.isArray(e) || typeof e[0] !== 'string' || !/^[a-z0-9]{4,24}$/.test(e[0]) || gone.has(e[0])) continue;
+    if (removeItem(e[0], numIn(+e[1], 0, now + 60000, now))) changed = true;
+  }
+  if (Array.isArray(obj.it)) for (const w of obj.it.slice(0, 5000)){
+    const it = unwire(w);
+    if (it && insertItem(it)){ changed = true; net.wanted.delete(it.id); net.live.delete(it.id); }
+  }
+  if (changed){ scheduleRedraw(); touched(); }
+}
+
+function onRm(m){
+  if (m.sameTab) return;
+  const id = m.data && m.data.id;
+  if (typeof id !== 'string' || !/^[a-z0-9]{4,24}$/.test(id)) return;
+  const had = net.live.delete(id);
+  net.wanted.delete(id);
+  if (removeItem(id) || had){ scheduleRedraw(); touched(); }
+}
+
+function onNeed(m){
+  if (m.sameTab) return;
+  const it = m.data && typeof m.data.id === 'string' ? byId.get(m.data.id) : null;
+  if (it) sendState([it], null);
+}
+
+function onDig(m){
+  if (m.sameTab) return;
+  const d = m.data && m.data.d;
+  if (typeof d !== 'string') return;
+  if (d === digest()){ net.backoff = 5000; return; }
+  const now = Date.now();
+  if (cur || net.live.size || net.lo.length || now - net.lastSync < net.backoff) return;
+  net.lastSync = now;
+  net.backoff = Math.min(net.backoff * 2, 60000);
+  push('dig', { d: digest() }, true);
+  sendFull();
+}
+
+function publishBg(){
+  if (!net.room) return;
+  try { net.room.presence({ bg: { d: set.dark ? 1 : 0, g: set.grid ? 1 : 0, t: set.bgT || 0 } }).catch(() => {}); } catch (_) {}
+}
+function onPeers(ch){
+  let others = 0, best = null;
+  for (const p of ch.peers){
+    if (p.kind !== 'viewer' || p.sameTab) continue;
+    others++;
+    const b = p.presence && p.presence.bg;
+    if (b && typeof b.t === 'number' && b.t > (set.bgT || 0) && b.t < Date.now() + 60000 && (!best || b.t > best.t)) best = b;
+  }
+  net.others = others;
+  if (best){
+    set.dark = !!best.d; set.grid = !!best.g; set.bgT = best.t;
+    apply(); redrawAll(); publishBg();
+  }
+  showLink();
+}
+
+function showLink(){
+  if (!net.room){ link.hidden = true; return; }
+  const ok = net.room.connected(), n = net.others + 1;
+  link.hidden = false;
+  link.classList.toggle('on', ok && net.others > 0);
+  $('link-n').textContent = ok ? n : '–';
+  link.title = !ok ? 'Нет связи с другими устройствами'
+    : net.others ? 'Доска открыта на устройствах: ' + n : 'Доска открыта только здесь';
+  link.setAttribute('aria-label', link.title);
+}
+
+async function initNet(){
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  let room = null;
+  try { room = await window.claude.use('room'); } catch (_) {}
+  if (!room) return;
+  const dead = () => { net.room = null; net.live.clear(); showLink(); scheduleRedraw(); };
+  net.room = room;
+  room.on('ink', onInk, dead);
+  room.on('blob', onBlob, dead);
+  room.on('rm', onRm, dead);
+  room.on('need', onNeed, dead);
+  room.on('dig', onDig, dead);
+  room.onPeers(onPeers, dead);
+  room.onConnection(ok => { showLink(); if (ok) push('dig', { d: digest() }, true); }, dead);
+  publishBg();
+  showLink();
+  setInterval(() => {
+    if (!net.room) return;
+    const now = Date.now();
+    for (const [id, L] of net.live) if (now - L.t > 15000){ net.live.delete(id); scheduleRedraw(); }
+    if (!net.room.connected() || cur || net.hi.length || net.lo.length || net.others < 1) return;
+    push('dig', { d: digest() }, true);
+  }, 4000);
+}
+
 /* ───── Состояние, сохранение, кнопки ───── */
 
 let saveTimer = 0;
 function touched(){
   const from = firstVisible();
-  $('undo').disabled = strokes.length === 0;
+  $('undo').disabled = items.length === 0;
   $('redo').disabled = redo.length === 0;
-  $('clear').disabled = strokes.length === from;
+  $('clear').disabled = items.length === from;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     let s;
-    try { s = JSON.stringify(strokes.slice(firstVisible())); } catch (_) { return; }
+    try { s = JSON.stringify(items.slice(Math.max(0, firstVisible() - 1))); } catch (_) { return; }
     if (s.length < 4000000) save(INK_KEY, s);
+    save(GONE_KEY, JSON.stringify([...gone].sort((a, b) => b[1] - a[1]).slice(0, 300)));
   }, 500);
 }
 
 function undo(){
-  if (cur || !strokes.length) return;
-  redo.push(strokes.pop());
+  if (cur || !items.length) return;
+  const it = items[items.length - 1];
+  removeItem(it.id);
+  redo.push(it);
+  push('rm', { id: it.id }, true);
   redrawAll(); touched();
 }
 function redoIt(){
   if (cur || !redo.length) return;
-  strokes.push(redo.pop());
+  const it = Object.assign({}, redo.pop(), { id: newId(), ts: nextTs() });
+  insertItem(it);
+  sendState([it], null);
   redrawAll(); touched();
 }
 function clearAll(){
-  if (cur || strokes.length === firstVisible()) return;
-  strokes.push({ k: 'c' });
+  if (cur || items.length === firstVisible()) return;
+  const it = { id: newId(), ts: nextTs(), k: 'c' };
+  insertItem(it);
   redo.length = 0;
+  sendState([it], null);
   redrawAll(); touched();
 }
 
 function apply(){
   root.dataset.board = set.dark ? 'dark' : 'light';
-  board.dataset.grid = set.grid ? 'on' : 'off';
+  page.dataset.grid = set.grid ? 'on' : 'off';
   const pal = PALETTE[set.dark ? 'dark' : 'light'];
   pal.forEach((c, i) => root.style.setProperty('--c' + i, c));
   $('t-pen').setAttribute('aria-pressed', set.tool === 'pen');
@@ -704,11 +1080,12 @@ function diagRows(){
     ['Промежуточные точки', HAS_COAL ? 'есть' : 'нет'],
     ['Предсказанные точки', HAS_PRED ? 'есть' : 'нет'],
     ['Дробные координаты', D.type ? (D.frac ? 'да' : 'нет') : '—'],
-    ['Плотность экрана', '×' + (window.devicePixelRatio || 1)]
+    ['Плотность экрана', '×' + (window.devicePixelRatio || 1)],
+    ['Устройств на связи', !net.room ? 'только это' : net.room.connected() ? String(net.others + 1) : 'нет связи']
   ];
 }
 function renderDiag(){
-  const ids = ['d-type', 'd-range', 'd-tilt', 'd-rp', 'd-re', 'd-cost', 'd-coal', 'd-pred', 'd-frac', 'd-dpr'];
+  const ids = ['d-type', 'd-range', 'd-tilt', 'd-rp', 'd-re', 'd-cost', 'd-coal', 'd-pred', 'd-frac', 'd-dpr', 'd-net'];
   diagRows().forEach((r, i) => { $(ids[i]).textContent = r[1]; });
   $('d-p').textContent = D.p.toFixed(2);
   $('d-bar').style.width = Math.round(clamp01(D.p) * 100) + '%';
@@ -725,8 +1102,8 @@ bar.addEventListener('click', e => {
     case 'undo': undo(); return;
     case 'redo': redoIt(); return;
     case 'clear': clearAll(); return;
-    case 'grid': set.grid = !set.grid; break;
-    case 'dark': set.dark = !set.dark; apply(); redrawAll(); return;
+    case 'grid': set.grid = !set.grid; set.bgT = Date.now(); apply(); publishBg(); return;
+    case 'dark': set.dark = !set.dark; set.bgT = Date.now(); apply(); redrawAll(); publishBg(); return;
     case 'gear': if (panel.hidden) openPanel(); else closePanel(); return;
     case 'full': toggleFull(); return;
     case 'fold': set.folded = !set.folded; if (set.folded) closePanel(); break;
@@ -791,7 +1168,7 @@ if (typeof ResizeObserver !== 'undefined'){
 apply();
 fit();
 touched();
-if (strokes.length > firstVisible()) hint.classList.add('gone');
+initNet();
 })();
 </script>
 </body>
