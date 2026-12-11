@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Доска">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   /* Лист 3:2 по центру экрана, одинаковый на всех устройствах; плавающая панель-пилюля сверху; настройки выпадают под ней. */
@@ -81,6 +81,7 @@ body{
 #hint.gone{opacity:0}
 #hint .h{font-family:var(--font-display);font-weight:600;font-size:44px;line-height:1.05;margin:0 0 10px;color:var(--text);text-wrap:balance}
 #hint p{margin:0;font-size:15px;line-height:1.5}
+#hint #addr{margin-top:16px;color:var(--text);font-weight:600;overflow-wrap:anywhere}
 
 #bar{
   position:fixed;top:12px;left:50%;transform:translateX(-50%);
@@ -139,7 +140,7 @@ input[type=range]{width:100%;margin:0;accent-color:var(--accent);touch-action:pa
 .seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:var(--accent-soft)}
 .seg button{flex:1;height:32px;border:0;border-radius:999px;background:transparent;color:var(--text);font:600 13px var(--font-ui);cursor:pointer;touch-action:manipulation}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.note{margin:0;font-size:13px;line-height:1.45;color:var(--muted)}
+.note{margin:0;font-size:13px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:7px 16px;font-size:13.5px}
 dt{color:var(--muted)}
 dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
@@ -163,6 +164,7 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     <div id="hint">
       <p class="h">Пишите пером</p>
       <p>Нажим меняет толщину линии. Пока в руке перо, ладонь и пальцы следов не оставляют.</p>
+      <p id="addr" hidden></p>
     </div>
   </div>
 </div>
@@ -256,6 +258,7 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     <dt>Плотность экрана</dt><dd id="d-dpr">—</dd>
     <dt>Устройств на связи</dt><dd id="d-net">—</dd>
   </dl>
+  <p class="note" id="p-addr" hidden></p>
   <button class="copy" id="copy" type="button">Скопировать отчёт</button>
 </div>
 
@@ -641,7 +644,7 @@ function onDown(e){
     t0: e.timeStamp, lastT: -1, box: null, lo: null, hi: null, ex: undefined, ey: 0,
     wall: performance.now(), pts: 0, evs: 0, ms: 0, sent: 0, timer: 0
   };
-  c.timer = setInterval(() => flushCur(c, false), 50);
+  c.timer = setInterval(() => flushCur(c, false), LOCAL ? 16 : 50);
   feed([e], e, []);
   moveRing(e);
 }
@@ -722,6 +725,8 @@ for (const t of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange']){
    ink  — штрих по мере рисования, порциями;  blob — готовые штрихи и список удалённых, кусками;
    rm   — удалить по id;  need — «пришлите штрих целиком»;  dig — отпечаток доски для сверки. */
 
+const LOCAL = window.DOSKA_LOCAL && typeof window.DOSKA_LOCAL === 'object' ? window.DOSKA_LOCAL : null;
+
 const net = {
   room: null, hi: [], lo: [], timer: 0, others: 0,
   live: new Map(), parts: new Map(), wanted: new Set(),
@@ -733,7 +738,7 @@ function push(topic, data, hi){
   const q = hi ? net.hi : net.lo;
   if (q.length > 3000) q.length = 0;
   q.push([topic, data]);
-  if (!net.timer){ net.timer = setInterval(tick, 45); tick(); }
+  if (!net.timer){ net.timer = setInterval(tick, LOCAL ? 8 : 45); tick(); }
 }
 function tick(){
   if (!net.room){ clearInterval(net.timer); net.timer = 0; net.hi.length = net.lo.length = 0; return; }
@@ -962,10 +967,64 @@ function showLink(){
   link.setAttribute('aria-label', link.title);
 }
 
+/* Та же «комната», но через сервер на своём компьютере (server.js): он просто пересылает сообщения. */
+function localRoom(){
+  const H = {}, peersH = [], connH = [];
+  let ws = null, ok = false, me = '', list = [], retry = 0;
+  const mine = {};
+  const firePeers = () => {
+    const peers = list.map(p => ({
+      peer: p.peer, by: null, isMe: true, sameTab: p.peer === me, kind: 'viewer', guest: false,
+      presence: p && p.presence && typeof p.presence === 'object' ? p.presence : {}, updatedAt: Date.now()
+    }));
+    peersH.forEach(h => h({ peers, joined: [], left: [], updated: [] }));
+  };
+  const setOk = v => { if (ok !== v){ ok = v; connH.forEach(h => h(v)); } };
+  const say = obj => { if (ws && ws.readyState === 1) try { ws.send(JSON.stringify(obj)); } catch (_) {} };
+  const again = () => setTimeout(open, Math.min(4000, 500 * ++retry));
+  function open(){
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
+    catch (_) { again(); return; }
+    ws.onmessage = e => {
+      let m;
+      try { m = JSON.parse(e.data); } catch (_) { return; }
+      if (!m) return;
+      if (m.t === 'hi'){ me = String(m.peer); retry = 0; say({ t: 'presence', patch: mine }); setOk(true); }
+      else if (m.t === 'peers'){ list = Array.isArray(m.peers) ? m.peers.filter(p => p && typeof p.peer === 'string') : []; firePeers(); }
+      else if (m.t === 'msg' && typeof m.topic === 'string'){
+        const msg = { topic: m.topic, data: m.data, peer: String(m.peer), by: null, isMe: true, sameTab: false, kind: 'viewer', guest: false };
+        (H[m.topic] || []).forEach(h => h(msg));
+      }
+    };
+    ws.onclose = () => { setOk(false); list = []; firePeers(); again(); };
+    ws.onerror = () => { try { ws.close(); } catch (_) {} };
+  }
+  open();
+  return {
+    emit(topic, data){ say({ t: 'emit', topic, data }); return Promise.resolve(); },
+    on(topic, h){ (H[topic] = H[topic] || []).push(h); return () => {}; },
+    presence(patch){ Object.assign(mine, patch); say({ t: 'presence', patch: mine }); return Promise.resolve(); },
+    onPeers(h){ peersH.push(h); return () => {}; },
+    connected(){ return ok; },
+    onConnection(h){ connH.push(h); setTimeout(() => h(ok), 0); return () => {}; }
+  };
+}
+
+function showAddr(){
+  const u = LOCAL && Array.isArray(LOCAL.urls) ? LOCAL.urls.filter(x => typeof x === 'string' && /^http:\/\//.test(x)) : [];
+  if (!u.length) return;
+  $('addr').textContent = 'На другом устройстве откройте ' + u[0].replace('http://', '');
+  $('addr').hidden = false;
+  $('p-addr').textContent = 'Адрес доски для других устройств: ' + u.map(x => x.replace('http://', '')).join(' или ');
+  $('p-addr').hidden = false;
+}
+
 async function initNet(){
-  if (!window.claude || typeof window.claude.use !== 'function') return;
   let room = null;
-  try { room = await window.claude.use('room'); } catch (_) {}
+  if (LOCAL){ room = localRoom(); showAddr(); }
+  else if (window.claude && typeof window.claude.use === 'function'){
+    try { room = await window.claude.use('room'); } catch (_) {}
+  }
   if (!room) return;
   const dead = () => { net.room = null; net.live.clear(); showLink(); scheduleRedraw(); };
   net.room = room;
