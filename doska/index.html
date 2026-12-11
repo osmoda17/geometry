@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Доска для уроков</title>
-<meta name="claude:search" content="Доска для письма пером на планшете: линия меняет толщину от нажима, как в приложениях для рукописных заметок. Есть перо пяти цветов и трёх толщин, ластик, отмена, клетка и тёмная меловая доска. В настройках видно, что перо передаёт странице: нажим, наклон, частоту точек. Если открыть доску на двух устройствах, написанное на одном сразу появляется на другом. Белый лист по центру экрана с плавающей панелью инструментов сверху.">
+<meta name="claude:search" content="Бесконечная доска для письма пером на планшете. Четыре пера: ручка с нажимом, ровная ручка, перьевая ручка и маркер-выделитель, пять цветов, ластик, отмена, клетка и тёмная меловая доска. Доску двигают и увеличивают двумя пальцами. Если открыть её на двух устройствах, написанное на одном сразу появляется на другом, и второй экран может следовать за первым. Белое полотно на весь экран с плавающими панелями инструментов.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Доска">
@@ -13,9 +13,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
-  /* Лист 3:2 по центру экрана, одинаковый на всех устройствах; плавающая панель-пилюля сверху; настройки выпадают под ней. */
+  /* Бесконечное полотно на весь экран; перья, цвета и толщина — в пилюле сверху, вид и служебное — в пилюле снизу слева; настройки выпадают под верхней. */
   --paper:#FFFFFF;
-  --desk:#E4E8F1;
   --rule:#DCE2F0;
   --chrome:#F7F8FC;
   --line:#CFD6E7;
@@ -31,7 +30,6 @@
 }
 :root[data-board="dark"]{
   --paper:#17221E;
-  --desk:#0F1714;
   --rule:#293832;
   --chrome:#22302B;
   --line:#3B4D46;
@@ -46,7 +44,7 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{
-  background:var(--desk);color:var(--text);font-family:var(--font-ui);
+  background:var(--paper);color:var(--text);font-family:var(--font-ui);
   overflow:hidden;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
@@ -54,28 +52,25 @@ body{
 [hidden]{display:none !important}
 
 #board{
-  position:fixed;inset:0;touch-action:none;cursor:crosshair;
-  background-color:var(--desk);
+  position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:crosshair;
+  background-color:var(--paper);
 }
-#page{
-  position:absolute;overflow:hidden;background-color:var(--paper);
-  box-shadow:0 0 0 1px var(--line),0 10px 40px rgba(26,35,64,.10);
-}
-#page[data-grid="on"]{
+#board[data-grid="on"]{
   background-image:
     linear-gradient(var(--rule) 1px,transparent 1px),
     linear-gradient(90deg,var(--rule) 1px,transparent 1px);
   background-size:var(--cell,25px) var(--cell,25px);
-  background-position:-1px -1px;
 }
-#page canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#board[data-tool="hand"]{cursor:grab}
+#board.grabbing{cursor:grabbing}
+#board canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;transform-origin:0 0}
 #ring{
   position:absolute;left:0;top:0;border:1.5px solid var(--muted);border-radius:50%;
   pointer-events:none;display:none;will-change:transform;
 }
 #hint{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:min(440px,calc(100% - 48px));text-align:center;pointer-events:none;
+  width:min(460px,calc(100% - 48px));text-align:center;pointer-events:none;
   color:var(--muted);transition:opacity .35s ease;
 }
 #hint.gone{opacity:0}
@@ -83,16 +78,18 @@ body{
 #hint p{margin:0;font-size:15px;line-height:1.5}
 #hint #addr{margin-top:16px;color:var(--text);font-weight:600;overflow-wrap:anywhere}
 
-#bar{
-  position:fixed;top:12px;left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:3px;padding:6px 8px;
-  max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;
+.bar{
+  position:fixed;display:flex;align-items:center;gap:3px;padding:6px 8px;
+  max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none;
   background:var(--chrome);border:1px solid var(--line);border-radius:999px;
   box-shadow:var(--shadow);touch-action:pan-x;
 }
-#bar::-webkit-scrollbar{display:none}
+.bar::-webkit-scrollbar{display:none}
+#bar{top:12px;left:50%;transform:translateX(-50%)}
+#bar2{bottom:12px;left:12px}
 #bar.folded > :not(#fold){display:none}
 #bar.folded #fold svg{transform:rotate(180deg)}
+#bar.folded ~ #bar2{display:none}
 .sep{flex:none;width:1px;height:24px;margin:0 5px;background:var(--line)}
 .b{
   flex:none;width:38px;height:38px;padding:0;border:0;border-radius:50%;
@@ -109,6 +106,7 @@ body{
 .sw[aria-pressed="true"]{background:transparent}
 .sw[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--accent)}
 .sz i{display:block;border-radius:50%;background:currentColor}
+#zoom{width:auto;min-width:54px;padding:0 8px;border-radius:999px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 #link{
   flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 6px 0 4px;
   color:var(--muted);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;
@@ -156,25 +154,35 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 </head>
 <body>
 
-<div id="board">
-  <div id="page" data-grid="on">
-    <canvas id="ink"></canvas>
-    <canvas id="live"></canvas>
-    <div id="ring"></div>
-    <div id="hint">
-      <p class="h">Пишите пером</p>
-      <p>Нажим меняет толщину линии. Пока в руке перо, ладонь и пальцы следов не оставляют.</p>
-      <p id="addr" hidden></p>
-    </div>
+<div id="board" data-grid="on">
+  <canvas id="ink"></canvas>
+  <canvas id="live"></canvas>
+  <div id="ring"></div>
+  <div id="hint">
+    <p class="h">Пишите пером</p>
+    <p>Нажим меняет толщину линии. Двумя пальцами доску можно двигать и увеличивать, она не кончается.</p>
+    <p id="addr" hidden></p>
   </div>
 </div>
 
-<div id="bar" role="toolbar" aria-label="Инструменты доски">
-  <button class="b" id="t-pen" type="button" aria-label="Перо" title="Перо (P)" aria-pressed="true">
+<div class="bar" id="bar" role="toolbar" aria-label="Перья и цвета">
+  <button class="b" data-tool="pen" type="button" aria-label="Ручка с нажимом" title="Ручка с нажимом (P)" aria-pressed="true">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.2L16.4 4.4a2.1 2.1 0 0 1 3 3L8.1 18.9 4 20Z"/><path d="M14.3 6.5l3 3"/></svg>
   </button>
-  <button class="b" id="t-eraser" type="button" aria-label="Ластик" title="Ластик (E)" aria-pressed="false">
+  <button class="b" data-tool="flat" type="button" aria-label="Ровная ручка" title="Ровная ручка: толщина не зависит от нажима" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 14.5 16.6 6a1.8 1.8 0 0 1 2.5 2.5L10.6 17 7.5 17.5 8 14.5Z"/><path d="M4 21h16"/></svg>
+  </button>
+  <button class="b" data-tool="nib" type="button" aria-label="Перьевая ручка" title="Перьевая ручка: толщина зависит от направления" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 17.5 12 12 20.5 6.5 12 12 3.5Z"/><path d="M12 20.5V13"/><circle cx="12" cy="11.2" r="1.3"/></svg>
+  </button>
+  <button class="b" data-tool="hl" type="button" aria-label="Маркер-выделитель" title="Маркер-выделитель" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13.5 15.2 5l4.3 3.2-6.2 8.5L8.6 17 9 13.5Z"/><path d="M4.5 20.5h9"/></svg>
+  </button>
+  <button class="b" data-tool="eraser" type="button" aria-label="Ластик" title="Ластик (E)" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 15.3 13.4 6.7a2 2 0 0 1 2.8 0l2.9 2.9a2 2 0 0 1 0 2.8L12.5 19h-4l-3.7-3.7Z"/><path d="M9.6 10.5l5.7 5.7"/><path d="M12.5 19H20"/></svg>
+  </button>
+  <button class="b" data-tool="hand" type="button" aria-label="Двигать доску" title="Двигать доску (H)" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 12.5V6a1.5 1.5 0 0 1 3 0v5m0-5.5V4.800a1.5 1.5 0 0 1 3 0V11m0-4.700a1.5 1.5 0 0 1 3 0V14c0 4-2.300 6.500-6 6.500-2.600 0-4.200-1.200-5.600-3.400l-1.800-3a1.400 1.400 0 0 1 2.300-1.600l1.100 1.500"/></svg>
   </button>
   <span class="sep"></span>
   <button class="b sw" type="button" data-c="0" aria-label="Чернильный" aria-pressed="true"><i style="--c:var(--c0)"></i></button>
@@ -191,29 +199,42 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4.5 10.5 9 15"/><path d="M5 10.5h9.5a4.5 4.5 0 0 1 0 9H12"/></svg>
   </button>
   <button class="b" id="redo" type="button" aria-label="Вернуть" title="Вернуть (⇧⌘Z)" disabled>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l4.5 4.5L15 15"/><path d="M19 10.5H9.5a4.5 4.5 0 0 0 0 9H12"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l4.5 4.5L15 15"/><path d="M19 10.5H9.500a4.5 4.5 0 0 0 0 9H12"/></svg>
   </button>
-  <button class="b" id="clear" type="button" aria-label="Стереть всё" title="Стереть всё" disabled>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"/><path d="M10 7V4.8h4V7"/><path d="M7 7l.9 12h8.2L17 7"/></svg>
+  <button class="b" id="fold" type="button" aria-label="Свернуть панели" title="Свернуть панели">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
+  </button>
+</div>
+
+<div class="bar" id="bar2" role="toolbar" aria-label="Вид доски">
+  <button class="b" id="zoom-out" type="button" aria-label="Уменьшить" title="Уменьшить">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+  </button>
+  <button class="b" id="zoom" type="button" aria-label="Масштаб 100%, вернуть обычный" title="Вернуть масштаб 100%">100%</button>
+  <button class="b" id="zoom-in" type="button" aria-label="Увеличить" title="Увеличить">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+  </button>
+  <button class="b" id="follow" type="button" aria-label="Следовать за другим устройством" title="Следовать за другим устройством" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.300-6 9-6 9 6 9 6-3.300 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.800"/></svg>
   </button>
   <span class="sep"></span>
   <button class="b" id="grid" type="button" aria-label="Клетка" title="Клетка" aria-pressed="true">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16"/></svg>
   </button>
   <button class="b" id="dark" type="button" aria-label="Тёмная доска" title="Тёмная доска" aria-pressed="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.4A7.5 7.5 0 0 1 9.6 5 7.5 7.5 0 1 0 19 14.4Z"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.400A7.500 7.500 0 0 1 9.600 5 7.500 7.500 0 1 0 19 14.400Z"/></svg>
+  </button>
+  <button class="b" id="clear" type="button" aria-label="Стереть всё" title="Стереть всё" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"/><path d="M10 7V4.800h4V7"/><path d="M7 7l.9 12h8.200L17 7"/></svg>
   </button>
   <span class="sep"></span>
   <button class="b" id="gear" type="button" aria-label="Настройки пера" title="Настройки пера" aria-pressed="false" aria-controls="panel">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h8.5M18.5 8H19M5 16h.5M10.5 16H19"/><circle cx="16" cy="8" r="2.3"/><circle cx="8" cy="16" r="2.3"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h8.500M18.500 8H19M5 16h.5M10.500 16H19"/><circle cx="16" cy="8" r="2.300"/><circle cx="8" cy="16" r="2.300"/></svg>
   </button>
   <button class="b" id="full" type="button" aria-label="Во весь экран" title="Во весь экран">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></svg>
   </button>
-  <span id="link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="12" height="8.5" rx="1.5"/><rect x="11" y="11.5" width="10" height="7.5" rx="1.5"/></svg><b id="link-n">1</b></span>
-  <button class="b" id="fold" type="button" aria-label="Свернуть панель" title="Свернуть панель">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
-  </button>
+  <span id="link" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="12" height="8.500" rx="1.500"/><rect x="11" y="11.500" width="10" height="7.500" rx="1.500"/></svg><b id="link-n">1</b></span>
 </div>
 
 <div id="panel" hidden>
@@ -237,7 +258,7 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
       <button type="button" data-f="on">Рисует</button>
       <button type="button" data-f="off">Не рисует</button>
     </div>
-    <p class="note">Авто: палец рисует, пока страница не увидела перо.</p>
+    <p class="note">Авто: палец рисует, пока страница не увидела перо. Когда палец не рисует, он двигает доску.</p>
   </div>
 
   <h2>Что передаёт перо</h2>
@@ -256,6 +277,7 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     <dt>Предсказанные точки</dt><dd id="d-pred">—</dd>
     <dt>Дробные координаты</dt><dd id="d-frac">—</dd>
     <dt>Плотность экрана</dt><dd id="d-dpr">—</dd>
+    <dt>Перерисовка доски</dt><dd id="d-draw">—</dd>
     <dt>Устройств на связи</dt><dd id="d-net">—</dd>
   </dl>
   <p class="note" id="p-addr" hidden></p>
@@ -268,41 +290,67 @@ dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
-const board = $('board'), page = $('page'), ring = $('ring'), hint = $('hint');
-const bar = $('bar'), panel = $('panel'), link = $('link');
+const board = $('board'), ring = $('ring'), hint = $('hint');
+const bar = $('bar'), bar2 = $('bar2'), panel = $('panel'), link = $('link');
 const ink = $('ink').getContext('2d');
 const live = $('live').getContext('2d');
 const TAU = Math.PI * 2;
-const PW = 1200, PH = 800;   /* размер листа в условных единицах, одинаковый на всех устройствах */
+const ZMIN = 0.2, ZMAX = 5;
 
 const PALETTE = {
   light: ['#1B2236', '#1F3FCC', '#D0312D', '#1B8A4B', '#E07B00'],
   dark:  ['#F3F5EE', '#A3B6FF', '#FF9189', '#8FE0A6', '#FFD166']
 };
-const SIZES  = [2.2, 3.6, 6.5];
-const ERASER = [18, 34, 60];
+/* Толщина в точках экрана для трёх размеров каждого инструмента. */
+const SIZES = { pen: [2.2, 3.6, 6.5], flat: [1.8, 3, 5.2], nib: [5, 8, 13], hl: [14, 22, 34], eraser: [18, 34, 60] };
+const PENS = ['pen', 'flat', 'nib', 'hl'];
 const SET_KEY = 'doska.settings.v1', INK_KEY = 'doska.ink.v1', GONE_KEY = 'doska.gone.v1';
+const LOCAL = window.DOSKA_LOCAL && typeof window.DOSKA_LOCAL === 'object' ? window.DOSKA_LOCAL : null;
 
 function load(k){ try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (_) { return null; } }
 function save(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }
 
-const set = Object.assign(
-  { tool: 'pen', color: 0, size: 1, gain: 0.8, smooth: 10, predict: true, finger: 'auto', grid: true, dark: false, folded: false, bgT: 0 },
-  load(SET_KEY) || {}
-);
-
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const numIn = (v, lo, hi, def) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : def;
 const qx = v => Math.round(v * 16) / 16;
 const qp = v => Math.round(v * 1000) / 1000;
 const qt = v => Math.round(v * 2) / 2;
-const colorOf = i => PALETTE[set.dark ? 'dark' : 'light'][i] || PALETTE.light[0];
-const numIn = (v, lo, hi, def) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : def;
 
-/* ───── Содержимое доски: штрихи, ластик и отметки «стёрто всё», упорядоченные по времени ───── */
+const set = Object.assign(
+  { tool: 'pen', lastPen: 'pen', gain: 0.8, smooth: 10, predict: true, finger: 'auto', grid: true, dark: false, folded: false,
+    bgT: 0, vx: 0, vy: 0, vz: 1, vT: 0 },
+  load(SET_KEY) || {}
+);
+{
+  /* У каждого пера свой цвет и своя толщина, как в пенале. Старые настройки (один цвет, один размер) переносятся на ручку. */
+  const def = { pen: { c: 0, s: 1 }, flat: { c: 1, s: 1 }, nib: { c: 0, s: 1 }, hl: { c: 4, s: 1 }, eraser: { c: 0, s: 1 } };
+  const old = set.pens && typeof set.pens === 'object' ? set.pens : {};
+  if (!set.pens && typeof set.color === 'number') def.pen = { c: set.color, s: typeof set.size === 'number' ? set.size : 1 };
+  set.pens = {};
+  for (const k of Object.keys(def)){
+    const o = old[k] || def[k];
+    set.pens[k] = { c: numIn(o.c, 0, 4, def[k].c) | 0, s: numIn(o.s, 0, 2, def[k].s) | 0 };
+  }
+  delete set.color; delete set.size;
+  if (!SIZES[set.tool] && set.tool !== 'hand') set.tool = 'pen';
+  if (!PENS.includes(set.lastPen)) set.lastPen = 'pen';
+  if (typeof set.follow !== 'boolean'){
+    /* Экран без касаний (Mac с проектором) по умолчанию следует за тем, на котором пишут. */
+    set.follow = !navigator.maxTouchPoints && !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
+  }
+}
+const colorOf = i => PALETTE[set.dark ? 'dark' : 'light'][i] || PALETTE.light[0];
+
+const view = { x: numIn(set.vx, -1e7, 1e7, 0), y: numIn(set.vy, -1e7, 1e7, 0), z: numIn(set.vz, ZMIN, ZMAX, 1) };
+let W = 0, H = 0, dpr = 1, bx = 0, by = 0;
+
+/* ───── Содержимое доски: штрихи, ластик и отметки «стёрто всё», упорядоченные по времени ─────
+   k: 'p' ручка (n: 1 — перьевая, g: 0 — ровная), 'h' маркер, 'e' ластик, 'c' стёрто всё.
+   w — толщина в единицах доски, u — сколько единиц доски приходилось на точку экрана, когда штрих рисовали. */
 
 const items = [];
 const byId = new Map();
-const gone = new Map();      /* удалённые отменой: id → когда */
+const gone = new Map();
 const redo = [];
 let lastTs = 0, seq = 0;
 const SALT = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
@@ -316,16 +364,19 @@ function clean(it, remote){
   if (!isFinite(ts) || ts < 0) return null;
   if (remote) ts = Math.min(ts, Date.now() + 60000);
   if (it.k === 'c') return { id: it.id, ts, k: 'c' };
-  if (it.k !== 'p' && it.k !== 'e') return null;
+  if (it.k !== 'p' && it.k !== 'e' && it.k !== 'h') return null;
   const P = it.pts;
   if (!Array.isArray(P) || P.length < 4 || P.length % 4 || P.length > 160000) return null;
   for (let i = 0; i < P.length; i++) if (typeof P[i] !== 'number' || !isFinite(P[i])) return null;
-  const w = numIn(it.w, 0.5, 200, 3.6);
-  if (it.k === 'e') return { id: it.id, ts, k: 'e', w, pts: P };
-  return {
-    id: it.id, ts, k: 'p', c: numIn(it.c, 0, 4, 0) | 0, w,
-    g: numIn(it.g, 0, 1, 0.8), m: numIn(it.m, 0, 60, 10), sim: it.sim ? 1 : 0, pts: P
-  };
+  const o = { id: it.id, ts, k: it.k, w: numIn(it.w, 0.05, 2000, 3.6), u: numIn(it.u, 0.05, 20, 1), pts: P };
+  if (it.k === 'e') return o;
+  o.c = numIn(it.c, 0, 4, 0) | 0;
+  o.m = numIn(it.m, 0, 60, 10);
+  if (it.k === 'h') return o;
+  o.g = numIn(it.g, 0, 1, 0.8);
+  o.sim = it.sim ? 1 : 0;
+  if (it.n) o.n = 1;
+  return o;
 }
 
 /* 0 — уже есть или удалён, 1 — добавлен в конец, 2 — вставлен в середину (нужна перерисовка) */
@@ -364,14 +415,14 @@ function firstVisible(){
   });
 }
 
-/* ───── Геометрия линии: цепочка «капсул» одной ориентации, заливка одним контуром ───── */
+/* ───── Геометрия линии: цепочка фигур одной ориентации, заливка одним контуром ───── */
 
 function dot(ctx, x, y, r){ ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
 
 function capsule(ctx, x0, y0, r0, x1, y1, r1){
   const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
   ctx.moveTo(x1 + r1, y1); ctx.arc(x1, y1, r1, 0, TAU);
-  if (L < 0.01) return;
+  if (L < 1e-4) return;
   const nx = dy / L, ny = -dx / L;
   ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
   ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
@@ -380,18 +431,21 @@ function capsule(ctx, x0, y0, r0, x1, y1, r1){
   ctx.closePath();
 }
 
-function quad(ctx, x0, y0, r0, cx, cy, x1, y1, r1){
-  const len = Math.hypot(cx - x0, cy - y0) + Math.hypot(x1 - cx, y1 - cy);
-  const n = Math.max(1, Math.min(64, Math.ceil(len / 1.6)));
-  let px = x0, py = y0, pr = r0;
-  for (let i = 1; i <= n; i++){
-    const t = i / n, u = 1 - t;
-    const x = u * u * x0 + 2 * u * t * cx + t * t * x1;
-    const y = u * u * y0 + 2 * u * t * cy + t * t * y1;
-    const r = r0 + (r1 - r0) * t;
-    capsule(ctx, px, py, pr, x, y, r);
-    px = x; py = y; pr = r;
-  }
+/* Широкое перо: плоская кромка под углом 35° заметает полосу; вдоль кромки линия волосяная, поперёк — во всю ширину. */
+const NIB_X = Math.cos(-35 * Math.PI / 180), NIB_Y = Math.sin(-35 * Math.PI / 180), HAIR = 0.16;
+
+function nibSeg(ctx, x0, y0, h0, x1, y1, h1){
+  const ax = x0 + NIB_X * h0, ay = y0 + NIB_Y * h0, bx_ = x0 - NIB_X * h0, by_ = y0 - NIB_Y * h0;
+  const dx = x1 + NIB_X * h1, dy = y1 + NIB_Y * h1, cx = x1 - NIB_X * h1, cy = y1 - NIB_Y * h1;
+  const s = (x1 - x0) * NIB_Y - (y1 - y0) * NIB_X;
+  ctx.moveTo(ax, ay);
+  if (s <= 0){ ctx.lineTo(dx, dy); ctx.lineTo(cx, cy); ctx.lineTo(bx_, by_); }
+  else { ctx.lineTo(bx_, by_); ctx.lineTo(cx, cy); ctx.lineTo(dx, dy); }
+  ctx.closePath();
+  capsule(ctx, x0, y0, h0 * HAIR, x1, y1, h1 * HAIR);
+}
+function nibCap(ctx, x, y, h){
+  capsule(ctx, x + NIB_X * h, y + NIB_Y * h, h * HAIR, x - NIB_X * h, y - NIB_Y * h, h * HAIR);
 }
 
 /* ───── Перо: сглаживание положения и нажима, кривая через середины отрезков ───── */
@@ -399,20 +453,46 @@ function quad(ctx, x0, y0, r0, cx, cy, x1, y1, r1){
 class Inker {
   constructor(ctx, st){
     this.ctx = ctx; this.st = st; this.n = 0;
+    this.u = st.u || 1;
+    this.nib = st.k === 'p' && !!st.n;
+    this.even = st.k !== 'p';
+    this.m = st.k === 'e' ? 0 : (st.m || 0);
+    this.sim = st.k === 'p' && !!st.sim;
     this.sx = 0; this.sy = 0; this.sp = 0; this.lt = 0;
     this.qx = 0; this.qy = 0; this.qr = 0;
     this.mx = 0; this.my = 0; this.mr = 0;
     this.rx = 0; this.ry = 0;
   }
   radius(p){
+    const h = this.st.w / 2;
+    if (this.even) return h;
     const f = 0.35 + 1.5 * Math.pow(clamp01(p), 0.7);
-    return Math.max(0.35, this.st.w / 2 * (1 + (f - 1) * this.st.g));
+    const g = this.nib ? this.st.g * 0.5 : this.st.g;
+    return Math.max(0.35 * this.u, h * (1 + (f - 1) * g));
+  }
+  seg(ctx, x0, y0, r0, x1, y1, r1){
+    if (this.nib) nibSeg(ctx, x0, y0, r0, x1, y1, r1); else capsule(ctx, x0, y0, r0, x1, y1, r1);
+  }
+  cap(ctx, x, y, r){
+    if (this.nib) nibCap(ctx, x, y, r); else dot(ctx, x, y, r);
+  }
+  curve(ctx, x0, y0, r0, cx, cy, x1, y1, r1){
+    const len = Math.hypot(cx - x0, cy - y0) + Math.hypot(x1 - cx, y1 - cy);
+    const n = Math.max(1, Math.min(64, Math.ceil(len / (1.3 * this.u))));
+    let px = x0, py = y0, pr = r0;
+    for (let i = 1; i <= n; i++){
+      const t = i / n, v = 1 - t;
+      const x = v * v * x0 + 2 * v * t * cx + t * t * x1;
+      const y = v * v * y0 + 2 * v * t * cy + t * t * y1;
+      const r = r0 + (r1 - r0) * t;
+      this.seg(ctx, px, py, pr, x, y, r);
+      px = x; py = y; pr = r;
+    }
   }
   add(x, y, p, t){
-    const st = this.st;
     if (this.n === 0){
       this.sx = this.rx = x; this.sy = this.ry = y; this.lt = t;
-      this.sp = st.sim ? 0.3 : p;
+      this.sp = this.sim ? 0.3 : p;
       this.qx = this.mx = x; this.qy = this.my = y;
       this.qr = this.mr = this.radius(this.sp);
       this.n = 1;
@@ -422,21 +502,21 @@ class Inker {
     if (!(dt > 0.2)) dt = 0.2;
     if (dt > 60) dt = 60;
     this.lt = t;
-    const v = Math.hypot(x - this.rx, y - this.ry) / dt;
+    const v = Math.hypot(x - this.rx, y - this.ry) / dt / this.u;
     this.rx = x; this.ry = y;
-    const k = st.m > 0 ? 1 - Math.exp(-dt / st.m) : 1;
+    const k = this.m > 0 ? 1 - Math.exp(-dt / this.m) : 1;
     this.sx += (x - this.sx) * k;
     this.sy += (y - this.sy) * k;
-    const target = st.sim ? 0.72 - 0.5 * Math.min(1, v / 2.2) : p;
-    this.sp += (target - this.sp) * (1 - Math.exp(-dt / (st.sim ? 70 : 22)));
-    if (Math.hypot(this.sx - this.qx, this.sy - this.qy) < 0.5) return;
+    const target = this.sim ? 0.72 - 0.5 * Math.min(1, v / 2.2) : p;
+    this.sp += (target - this.sp) * (1 - Math.exp(-dt / (this.sim ? 70 : 22)));
+    if (Math.hypot(this.sx - this.qx, this.sy - this.qy) < 0.5 * this.u) return;
     const r = this.radius(this.sp);
     const mx = (this.qx + this.sx) / 2, my = (this.qy + this.sy) / 2, mr = (this.qr + r) / 2;
     if (this.n === 1){
-      dot(this.ctx, this.mx, this.my, this.mr);
-      capsule(this.ctx, this.mx, this.my, this.mr, mx, my, mr);
+      this.cap(this.ctx, this.mx, this.my, this.mr);
+      this.seg(this.ctx, this.mx, this.my, this.mr, mx, my, mr);
     } else {
-      quad(this.ctx, this.mx, this.my, this.mr, this.qx, this.qy, mx, my, mr);
+      this.curve(this.ctx, this.mx, this.my, this.mr, this.qx, this.qy, mx, my, mr);
     }
     this.mx = mx; this.my = my; this.mr = mr;
     this.qx = this.sx; this.qy = this.sy; this.qr = r;
@@ -446,11 +526,12 @@ class Inker {
   tip(ctx){
     const r = this.radius(this.sp);
     if (this.n <= 1){
-      const r0 = Math.max(this.qr, this.st.w * 0.32);
-      dot(ctx, this.qx, this.qy, r0);
-      capsule(ctx, this.qx, this.qy, r0, this.rx, this.ry, Math.max(r, this.st.w * 0.32));
+      const floor = this.even ? 0 : this.st.w * 0.32;
+      const r0 = Math.max(this.qr, floor);
+      this.cap(ctx, this.qx, this.qy, r0);
+      this.seg(ctx, this.qx, this.qy, r0, this.rx, this.ry, Math.max(r, floor));
     } else {
-      quad(ctx, this.mx, this.my, this.mr, this.qx, this.qy, this.rx, this.ry, r);
+      this.curve(ctx, this.mx, this.my, this.mr, this.qx, this.qy, this.rx, this.ry, r);
     }
     return r;
   }
@@ -460,12 +541,12 @@ class Inker {
     let miny = Math.min(this.my, this.qy, this.ry), maxy = Math.max(this.my, this.qy, this.ry);
     let px = this.rx, py = this.ry;
     for (const p of preds){
-      capsule(ctx, px, py, r, p[0], p[1], r);
+      this.seg(ctx, px, py, r, p[0], p[1], r);
       px = p[0]; py = p[1];
       if (px < minx) minx = px; if (px > maxx) maxx = px;
       if (py < miny) miny = py; if (py > maxy) maxy = py;
     }
-    const pad = Math.max(this.mr, this.qr, r, this.st.w * 0.32) + 3;
+    const pad = Math.max(this.mr, this.qr, r, this.st.w * 0.32) + 3 * this.u;
     return [minx - pad, miny - pad, maxx + pad, maxy + pad];
   }
   end(){ this.tip(this.ctx); }
@@ -473,56 +554,97 @@ class Inker {
 
 /* ───── Отрисовка ───── */
 
-let scale = 1, dpr = 1, bx = 0, by = 0;
-
-function eraseRun(ctx, st, from, state){
-  const P = st.pts, r = st.w / 2;
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.beginPath();
-  for (let i = from; i < P.length; i += 4){
-    if (state.ex === undefined) dot(ctx, P[i], P[i + 1], r);
-    else capsule(ctx, state.ex, state.ey, r, P[i], P[i + 1], r);
-    state.ex = P[i]; state.ey = P[i + 1];
+function paint(ctx, st, path){
+  if (st.k === 'e'){
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fill(path);
+    ctx.globalCompositeOperation = 'source-over';
+    return;
   }
-  ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-}
-
-function drawStroke(ctx, st){
-  const P = st.pts;
-  if (!P || P.length < 4) return;
-  if (st.k === 'e'){ eraseRun(ctx, st, 0, {}); return; }
   ctx.fillStyle = colorOf(st.c);
-  ctx.beginPath();
-  const ik = new Inker(ctx, st);
-  for (let i = 0; i < P.length; i += 4) ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
-  ik.end();
-  ctx.fill();
+  if (st.k === 'h'){
+    /* Маркер: на светлой доске не закрывает написанное, а подкрашивает бумагу под ним. */
+    ctx.globalAlpha = set.dark ? 0.4 : 0.45;
+    if (!set.dark) ctx.globalCompositeOperation = 'multiply';
+    ctx.fill(path);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
+  ctx.fill(path);
 }
 
-/* Незаконченный штрих (свой или чужой) после полной перерисовки рисуется заново до текущей точки. */
-function replay(o){
-  const st = o.st, P = st.pts;
-  if (st.k === 'e'){ o.ex = undefined; if (P.length) eraseRun(ink, st, 0, o); return; }
-  o.ik = new Inker(ink, st);
-  ink.fillStyle = colorOf(st.c);
-  ink.beginPath();
-  for (let i = 0; i < P.length; i += 4) o.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
-  ink.fill();
+/* Готовый штрих строится один раз и хранится контуром в координатах доски. */
+const shapes = new WeakMap();
+function shape(it){
+  let s = shapes.get(it);
+  if (s) return s;
+  const P = it.pts;
+  if (!P || P.length < 4) return null;
+  const path = new Path2D();
+  const ik = new Inker(path, it);
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let i = 0; i < P.length; i += 4){
+    ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
+    if (P[i] < a) a = P[i]; if (P[i] > c) c = P[i];
+    if (P[i + 1] < b) b = P[i + 1]; if (P[i + 1] > d) d = P[i + 1];
+  }
+  ik.end();
+  const pad = it.w * 1.2 + 2 * (it.u || 1);
+  s = { path, box: [a - pad, b - pad, c + pad, d + pad] };
+  shapes.set(it, s);
+  return s;
 }
+
+/* Незаконченный штрих (свой или чужой) после полной перерисовки строится заново до текущей точки. */
+function replay(o, mine){
+  const st = o.st, P = st.pts;
+  const path = new Path2D();
+  o.ik = new Inker(path, st);
+  for (let i = 0; i < P.length; i += 4) o.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
+  if (st.k === 'e' && P.length) o.ik.tip(path);
+  if (mine) o.box = null;
+  if (st.k === 'h'){
+    o.acc = path;
+    if (mine) return;                    /* свой маркер живёт на верхнем слое до конца штриха */
+  }
+  paint(ink, st, path);
+}
+
+function ctxView(c){
+  const k = dpr * view.z;
+  c.setTransform(k, 0, 0, k, -view.x * k, -view.y * k);
+}
+
+let rv = null;          /* вид, в котором доска нарисована на холсте сейчас */
+let lastCost = 0;
 
 function redrawAll(){
-  ink.save();
-  ink.setTransform(1, 0, 0, 1, 0, 0);
-  ink.globalCompositeOperation = 'source-over';
-  ink.clearRect(0, 0, ink.canvas.width, ink.canvas.height);
-  ink.restore();
-  for (let i = firstVisible(); i < items.length; i++){
-    try { drawStroke(ink, items[i]); } catch (_) {}
+  const t0 = performance.now();
+  for (const c of [ink, live]){
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+    ctxView(c);
+    c.canvas.style.transform = '';
   }
-  for (const L of net.live.values()) replay(L);
-  if (cur) replay(cur);
+  rv = { x: view.x, y: view.y, z: view.z };
+  const x0 = view.x, y0 = view.y, x1 = view.x + W / view.z, y1 = view.y + H / view.z;
+  for (let i = firstVisible(); i < items.length; i++){
+    const it = items[i];
+    if (it.k === 'c') continue;
+    let s = null;
+    try { s = shape(it); } catch (_) {}
+    if (!s) continue;
+    const b = s.box;
+    if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
+    paint(ink, it, s.path);
+  }
+  for (const L of net.live.values()) replay(L, false);
+  if (cur) replay(cur, true);
   if (items.length > firstVisible() || net.live.size) hint.classList.add('gone');
+  lastCost = performance.now() - t0;
 }
 
 let redrawRaf = 0;
@@ -535,27 +657,76 @@ function fit(){
   const r = board.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return;
   const d = Math.min(window.devicePixelRatio || 1, 3);
-  const s = Math.min(r.width / PW, r.height / PH);
-  const w = PW * s, h = PH * s, left = (r.width - w) / 2, top = (r.height - h) / 2;
-  page.style.left = left + 'px'; page.style.top = top + 'px';
-  page.style.width = w + 'px'; page.style.height = h + 'px';
-  page.style.setProperty('--cell', (25 * s) + 'px');
-  bx = r.left + left; by = r.top + top;
-  if (s === scale && d === dpr && ink.canvas.width > 1 && ink.canvas.width === Math.round(w * d)) return;
-  scale = s; dpr = d;
+  bx = r.left; by = r.top;
+  if (r.width === W && r.height === H && d === dpr && ink.canvas.width > 1) return;
+  /* При смене размера окна середина вида остаётся на месте. */
+  if (W){ view.x += (W - r.width) / 2 / view.z; view.y += (H - r.height) / 2 / view.z; }
+  W = r.width; H = r.height; dpr = d;
   for (const c of [ink, live]){
-    c.canvas.width = Math.max(1, Math.round(w * d));
-    c.canvas.height = Math.max(1, Math.round(h * d));
-    c.setTransform(d * s, 0, 0, d * s, 0, 0);
+    c.canvas.width = Math.max(1, Math.round(W * d));
+    c.canvas.height = Math.max(1, Math.round(H * d));
   }
-  if (cur) cur.box = null;
+  showView();
   redrawAll();
+  publishView();
+  follow();
+}
+
+/* ───── Вид: сдвиг и масштаб ───── */
+
+function showView(){
+  let cell = 25 * view.z;
+  while (cell < 9) cell *= 5;
+  board.style.setProperty('--cell', cell + 'px');
+  board.style.backgroundPosition = (-view.x * view.z - 1) + 'px ' + (-view.y * view.z - 1) + 'px';
+  const pct = Math.round(view.z * 100) + '%';
+  if ($('zoom').textContent !== pct){
+    $('zoom').textContent = pct;
+    $('zoom').setAttribute('aria-label', 'Масштаб ' + pct + ', вернуть обычный');
+  }
+}
+
+let viewRaf = 0, settleTimer = 0, saveViewTimer = 0;
+function renderView(){
+  viewRaf = 0;
+  if (!rv || lastCost < 9){ redrawAll(); return; }
+  /* Тяжёлая доска: пока вид меняется, двигаем готовую картинку, а начисто рисуем, когда движение стихнет. */
+  const s = view.z / rv.z;
+  const t = 'translate(' + ((rv.x - view.x) * view.z) + 'px,' + ((rv.y - view.y) * view.z) + 'px) scale(' + s + ')';
+  ink.canvas.style.transform = live.canvas.style.transform = t;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(redrawAll, 140);
+}
+function viewChanged(manual){
+  showView();
+  if (!viewRaf) viewRaf = requestAnimationFrame(renderView);
+  clearTimeout(saveViewTimer);
+  saveViewTimer = setTimeout(() => { set.vx = view.x; set.vy = view.y; set.vz = view.z; save(SET_KEY, JSON.stringify(set)); }, 400);
+  if (manual){
+    set.vT = Date.now();
+    if (set.follow && net.leader){ set.follow = false; apply(); publishFollow(); }
+    target = null;
+    publishView();
+  }
+}
+function panBy(dx, dy){
+  view.x -= dx / view.z; view.y -= dy / view.z;
+  viewChanged(true);
+}
+function zoomAt(sx, sy, f){
+  const nz = Math.min(ZMAX, Math.max(ZMIN, view.z * f));
+  const wx = view.x + sx / view.z, wy = view.y + sy / view.z;
+  view.z = nz;
+  view.x = wx - sx / nz; view.y = wy - sy / nz;
+  viewChanged(true);
 }
 
 /* ───── Ввод ───── */
 
-let cur = null;
-let penSeen = false;
+let cur = null;                 /* штрих в работе */
+let gest = null;                /* сдвиг или масштаб в работе */
+const touches = new Map();
+let penSeen = false, lastPen = -1e9, spaceDown = false;
 const D = { type: '', p: 0, lo: null, hi: null, tilt: '', frac: false, rp: 0, re: 0, cost: 0 };
 const TYPE = { pen: 'перо', touch: 'палец', mouse: 'мышь' };
 
@@ -565,6 +736,7 @@ function note(e){
   D.type = e.pointerType;
   if (e.clientX % 1 || e.clientY % 1) D.frac = true;
   if (e.pointerType === 'pen'){
+    lastPen = performance.now();
     if (e.tiltX || e.tiltY) D.tilt = e.tiltX + '° / ' + e.tiltY + '°';
     else if (typeof e.altitudeAngle === 'number' && e.altitudeAngle > 0) D.tilt = Math.round(90 - e.altitudeAngle * 180 / Math.PI) + '° от вертикали';
   }
@@ -578,7 +750,7 @@ function clearTail(c){
 }
 
 function feed(evs, e, preds){
-  const c = cur, st = c.st, P = st.pts, n = evs.length, from = P.length;
+  const c = cur, st = c.st, P = st.pts, n = evs.length;
   let ordered = true, prev = c.lastT;
   for (let i = 0; i < n; i++){
     const t = evs[i].timeStamp - c.t0;
@@ -586,71 +758,153 @@ function feed(evs, e, preds){
     prev = t;
   }
   const tEnd = Math.max(e.timeStamp - c.t0, c.lastT + n * 0.5);
-  const erasing = st.k === 'e';
-  if (!erasing){ ink.fillStyle = colorOf(st.c); ink.beginPath(); }
+  const bp = new Path2D();
+  c.ik.ctx = bp;
   for (let i = 0; i < n; i++){
     const ev = evs[i];
     const t = qt(ordered ? ev.timeStamp - c.t0 : c.lastT + (tEnd - c.lastT) * (i + 1) / n);
-    const x = qx((ev.clientX - bx) / scale), y = qx((ev.clientY - by) / scale), p = qp(ev.pressure || 0);
+    const x = qx(view.x + (ev.clientX - bx) / view.z), y = qx(view.y + (ev.clientY - by) / view.z), p = qp(ev.pressure || 0);
     P.push(x, y, p, t);
-    if (!erasing){
-      c.ik.add(x, y, p, t);
-      if (c.real){
-        if (p > 0 && (c.lo === null || p < c.lo)) c.lo = p;
-        if (c.hi === null || p > c.hi) c.hi = p;
-      }
+    c.ik.add(x, y, p, t);
+    if (c.real && st.k === 'p'){
+      if (p > 0 && (c.lo === null || p < c.lo)) c.lo = p;
+      if (c.hi === null || p > c.hi) c.hi = p;
     }
+    if (x < c.hb[0]) c.hb[0] = x; if (x > c.hb[2]) c.hb[2] = x;
+    if (y < c.hb[1]) c.hb[1] = y; if (y > c.hb[3]) c.hb[3] = y;
     c.lastT = t;
   }
-  if (erasing){ eraseRun(ink, st, from, c); return; }
-  ink.fill();
+  if (st.k === 'e'){ c.ik.tip(bp); paint(ink, st, bp); return; }
+  if (st.k === 'h'){
+    /* Маркер рисуется целиком на верхнем слое, чтобы прозрачность была ровной по всей длине. */
+    c.acc.addPath(bp);
+    clearTail(c);
+    const tp = new Path2D(c.acc);
+    const tb = c.ik.tail(tp, preds);
+    paint(live, st, tp);
+    const pad = st.w + 3 * st.u;
+    c.box = [Math.min(c.hb[0] - pad, tb[0]), Math.min(c.hb[1] - pad, tb[1]), Math.max(c.hb[2] + pad, tb[2]), Math.max(c.hb[3] + pad, tb[3])];
+    return;
+  }
+  paint(ink, st, bp);
   clearTail(c);
-  live.fillStyle = colorOf(st.c);
-  live.beginPath();
-  c.box = c.ik.tail(live, preds);
-  live.fill();
+  const tp = new Path2D();
+  c.box = c.ik.tail(tp, preds);
+  paint(live, st, tp);
 }
 
 function moveRing(e){
-  if (set.tool !== 'eraser'){ ring.style.display = 'none'; return; }
-  const d = ERASER[set.size] * scale;
+  if (set.tool !== 'eraser' || gest){ ring.style.display = 'none'; return; }
+  const d = SIZES.eraser[set.pens.eraser.s];
   ring.style.display = 'block';
   ring.style.width = ring.style.height = d + 'px';
   ring.style.transform = 'translate(' + (e.clientX - bx - d / 2) + 'px,' + (e.clientY - by - d / 2) + 'px)';
 }
 
+/* Жесты пальцами: один палец двигает, два — двигают и меняют масштаб. */
+function liveTouches(){ return [...touches.values()].filter(t => !t.ign); }
+function snapGesture(){
+  const p = liveTouches();
+  if (!p.length){ gest = null; board.classList.remove('grabbing'); return; }
+  const cx = p.reduce((s, t) => s + t.x, 0) / p.length, cy = p.reduce((s, t) => s + t.y, 0) / p.length;
+  gest = { kind: 'touch', n: p.length, cx, cy, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 };
+}
+function moveGesture(){
+  const p = liveTouches();
+  if (!gest || gest.kind !== 'touch') return;
+  if (p.length !== gest.n){ snapGesture(); return; }
+  const cx = p.reduce((s, t) => s + t.x, 0) / p.length, cy = p.reduce((s, t) => s + t.y, 0) / p.length;
+  const d = p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0;
+  view.x -= (cx - gest.cx) / view.z; view.y -= (cy - gest.cy) / view.z;
+  if (gest.d > 8 && d > 8) zoomAt(cx - bx, cy - by, d / gest.d); else viewChanged(true);
+  gest.cx = cx; gest.cy = cy; gest.d = d;
+}
+function startDrag(e){
+  e.preventDefault();
+  try { board.setPointerCapture(e.pointerId); } catch (_) {}
+  gest = { kind: 'drag', id: e.pointerId, x: e.clientX, y: e.clientY };
+  board.classList.add('grabbing');
+  closePanel();
+}
+
 function onDown(e){
   note(e);
   if (e.pointerType === 'pen') penSeen = true;
-  if (e.pointerType === 'mouse' && e.button !== 0) return;
-  if (e.pointerType === 'touch' && !fingerDraws()) return;
+  const r = board.getBoundingClientRect();
+  bx = r.left; by = r.top;
+
+  if (e.pointerType === 'touch'){
+    const palm = Math.max(e.width || 0, e.height || 0) > 70 || performance.now() - lastPen < 500 || (cur && cur.type === 'pen');
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, ign: !!palm });
+    if (palm) return;
+    const n = liveTouches().length;
+    if (n >= 2){
+      if (cur && cur.type === 'touch') finish(false);
+      e.preventDefault();
+      closePanel();
+      snapGesture();
+      return;
+    }
+    if (set.tool === 'hand' || !fingerDraws()){
+      e.preventDefault();
+      closePanel();
+      snapGesture();
+      return;
+    }
+  } else if (e.pointerType === 'mouse'){
+    if (e.button === 1 || (e.button === 0 && (set.tool === 'hand' || spaceDown))){ startDrag(e); return; }
+    if (e.button !== 0) return;
+  } else if (set.tool === 'hand'){
+    startDrag(e); return;
+  }
+
   if (cur){
     if (e.pointerType === 'pen' && cur.type === 'touch') finish(false);
     else return;
   }
+  if (gest){ gest = null; board.classList.remove('grabbing'); }
   e.preventDefault();
   try { board.setPointerCapture(e.pointerId); } catch (_) {}
   closePanel();
   hint.classList.add('gone');
-  const r = page.getBoundingClientRect();
-  bx = r.left; by = r.top;
-  const erasing = set.tool === 'eraser';
+
+  const tool = set.tool === 'hand' ? set.lastPen : set.tool;
   const real = e.pointerType === 'pen';
-  const st = erasing
-    ? { id: newId(), ts: nextTs(), k: 'e', w: ERASER[set.size], pts: [] }
-    : { id: newId(), ts: nextTs(), k: 'p', c: set.color, w: SIZES[set.size], g: set.gain, m: set.smooth, sim: real ? 0 : 1, pts: [] };
+  const u = qp(1 / view.z);
+  const w = qp(SIZES[tool][set.pens[tool].s] / view.z);
+  const base = { id: newId(), ts: nextTs(), w, u, pts: [] };
+  let st;
+  if (tool === 'eraser') st = Object.assign(base, { k: 'e' });
+  else if (tool === 'hl') st = Object.assign(base, { k: 'h', c: set.pens.hl.c, m: set.smooth });
+  else {
+    st = Object.assign(base, { k: 'p', c: set.pens[tool].c, g: tool === 'flat' ? 0 : set.gain, m: set.smooth, sim: real ? 0 : 1 });
+    if (tool === 'nib') st.n = 1;
+  }
   const c = cur = {
-    id: e.pointerId, type: e.pointerType, st, real, ik: erasing ? null : new Inker(ink, st),
-    t0: e.timeStamp, lastT: -1, box: null, lo: null, hi: null, ex: undefined, ey: 0,
+    id: e.pointerId, type: e.pointerType, st, real, ik: new Inker(null, st), acc: st.k === 'h' ? new Path2D() : null,
+    t0: e.timeStamp, lastT: -1, box: null, lo: null, hi: null, hb: [Infinity, Infinity, -Infinity, -Infinity],
     wall: performance.now(), pts: 0, evs: 0, ms: 0, sent: 0, timer: 0
   };
   c.timer = setInterval(() => flushCur(c, false), LOCAL ? 16 : 50);
+  set.vT = Date.now();
+  publishView();
   feed([e], e, []);
   moveRing(e);
 }
 
 function onMove(e){
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)){
+    const t = touches.get(e.pointerId);
+    t.x = e.clientX; t.y = e.clientY;
+    if (gest && gest.kind === 'touch' && !t.ign){ moveGesture(); return; }
+  }
+  if (gest && gest.kind === 'drag' && e.pointerId === gest.id){
+    panBy(e.clientX - gest.x, e.clientY - gest.y);
+    gest.x = e.clientX; gest.y = e.clientY;
+    return;
+  }
   if (!cur || e.pointerId !== cur.id){
+    if (e.pointerType === 'pen') lastPen = performance.now();
     if (e.pointerType !== 'touch') moveRing(e);
     return;
   }
@@ -660,9 +914,9 @@ function onMove(e){
   let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
   if (!evs || !evs.length) evs = [e];
   const preds = [];
-  if (set.predict && cur.ik && e.getPredictedEvents){
+  if (set.predict && cur.st.k !== 'e' && e.getPredictedEvents){
     const pe = e.getPredictedEvents();
-    for (let i = 0; i < pe.length && i < 6; i++) preds.push([(pe[i].clientX - bx) / scale, (pe[i].clientY - by) / scale]);
+    for (let i = 0; i < pe.length && i < 6; i++) preds.push([view.x + (pe[i].clientX - bx) / view.z, view.y + (pe[i].clientY - by) / view.z]);
   }
   feed(evs, e, preds);
   if (cur.st.k === 'e') moveRing(e);
@@ -689,25 +943,37 @@ function finish(keep){
     redrawAll();
     return;
   }
-  if (c.ik){
-    ink.fillStyle = colorOf(c.st.c);
-    ink.beginPath(); c.ik.end(); ink.fill();
-    if (c.real){ D.lo = c.lo; D.hi = c.hi; }
+  if (c.st.k !== 'h'){
+    const ep = new Path2D();
+    c.ik.ctx = ep;
+    c.ik.end();
+    paint(ink, c.st, ep);
   }
+  if (c.real && c.st.k === 'p'){ D.lo = c.lo; D.hi = c.hi; }
   rates(c);
   flushCur(c, true);
   redo.length = 0;
-  if (insertItem(c.st) === 2) scheduleRedraw();
+  const where = insertItem(c.st);
+  if (where === 2) scheduleRedraw();
+  else if (c.st.k === 'h'){ const s = shape(c.st); if (s) paint(ink, c.st, s.path); }
   touched();
   autoReport();
 }
 
 function onUp(e){
+  if (e.pointerType === 'touch' && touches.delete(e.pointerId) && gest && gest.kind === 'touch') snapGesture();
+  if (gest && gest.kind === 'drag' && e.pointerId === gest.id){
+    gest = null; board.classList.remove('grabbing');
+    try { board.releasePointerCapture(e.pointerId); } catch (_) {}
+    return;
+  }
   if (!cur || e.pointerId !== cur.id) return;
   if (cur.type === 'touch') ring.style.display = 'none';
   finish(true);
 }
 function onCancel(e){
+  if (e.pointerType === 'touch' && touches.delete(e.pointerId) && gest && gest.kind === 'touch') snapGesture();
+  if (gest && gest.kind === 'drag' && e.pointerId === gest.id){ gest = null; board.classList.remove('grabbing'); return; }
   if (!cur || e.pointerId !== cur.id) return;
   finish(cur.type !== 'touch');
 }
@@ -718,18 +984,31 @@ board.addEventListener('pointerup', onUp);
 board.addEventListener('pointercancel', onCancel);
 board.addEventListener('pointerleave', () => { if (!cur) ring.style.display = 'none'; });
 board.addEventListener('contextmenu', e => e.preventDefault());
-for (const t of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange']){
+board.addEventListener('wheel', e => {
+  e.preventDefault();
+  const k = e.deltaMode === 1 ? 16 : 1;
+  if (e.ctrlKey || e.metaKey) zoomAt(e.clientX - bx, e.clientY - by, Math.exp(-e.deltaY * k * 0.01));
+  else panBy(-e.deltaX * k, -e.deltaY * k);
+}, { passive: false });
+for (const t of ['touchstart', 'touchmove', 'gestureend']){
   board.addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }
+/* Щипок на трекпаде Mac в Safari приходит отдельными событиями; на iPad те же события дублируют пальцы, там их пропускаем. */
+let pinch0 = 1;
+board.addEventListener('gesturestart', e => { e.preventDefault(); pinch0 = view.z; }, { passive: false });
+board.addEventListener('gesturechange', e => {
+  e.preventDefault();
+  if (touches.size || !(e.scale > 0)) return;
+  zoomAt(e.clientX - bx, e.clientY - by, pinch0 * e.scale / view.z);
+}, { passive: false });
 
 /* ───── Связь между устройствами, на которых открыта эта доска ─────
    ink  — штрих по мере рисования, порциями;  blob — готовые штрихи и список удалённых, кусками;
-   rm   — удалить по id;  need — «пришлите штрих целиком»;  dig — отпечаток доски для сверки. */
-
-const LOCAL = window.DOSKA_LOCAL && typeof window.DOSKA_LOCAL === 'object' ? window.DOSKA_LOCAL : null;
+   rm   — удалить по id;  need — «пришлите штрих целиком»;  dig — отпечаток доски для сверки.
+   Фон и вид каждого устройства передаются как его состояние (presence). */
 
 const net = {
-  room: null, hi: [], lo: [], timer: 0, others: 0,
+  room: null, hi: [], lo: [], timer: 0, others: 0, peers: [], leader: null,
   live: new Map(), parts: new Map(), wanted: new Set(),
   lastSync: 0, backoff: 5000
 };
@@ -763,25 +1042,29 @@ function decPts(d, P){
   if (!Array.isArray(d) || d.length % 4 || d.length > 160000) return false;
   let X = 0, Y = 0, Q = 0, T = 0;
   for (let i = 0; i < d.length; i += 4){
-    for (let j = 0; j < 4; j++) if (typeof d[i + j] !== 'number' || !isFinite(d[i + j]) || Math.abs(d[i + j]) > 1e9) return false;
+    for (let j = 0; j < 4; j++) if (typeof d[i + j] !== 'number' || !isFinite(d[i + j]) || Math.abs(d[i + j]) > 1e10) return false;
     X += d[i]; Y += d[i + 1]; Q += d[i + 2]; T += d[i + 3];
     P.push(X / 16, Y / 16, Q / 1000, T / 2);
   }
   return true;
 }
 
-const head = st => st.k === 'e' ? { k: 'e', w: st.w } : { k: 'p', w: st.w, c: st.c, g: st.g, m: st.m, s: st.sim };
-
+function head(st){
+  const h = { k: st.k, w: st.w, u: st.u };
+  if (st.k === 'e') return h;
+  h.c = st.c; h.m = st.m;
+  if (st.k === 'p'){ h.g = st.g; h.s = st.sim; if (st.n) h.n = 1; }
+  return h;
+}
 function wire(it){
   if (it.k === 'c') return { id: it.id, ts: it.ts, k: 'c' };
   return Object.assign({ id: it.id, ts: it.ts, d: encPts(it.pts, 0, it.pts.length) }, head(it));
 }
-function unwire(w){
+function unwire(w, pts){
   if (!w || typeof w !== 'object') return null;
   if (w.k === 'c') return clean(w, true);
-  const pts = [];
-  if (!decPts(w.d, pts)) return null;
-  return clean({ id: w.id, ts: w.ts, k: w.k, w: w.w, c: w.c, g: w.g, m: w.m, sim: w.s, pts }, true);
+  if (!pts){ pts = []; if (!decPts(w.d, pts)) return null; }
+  return clean({ id: w.id, ts: w.ts, k: w.k, w: w.w, u: w.u, c: w.c, g: w.g, m: w.m, sim: w.s, n: w.n, pts }, true);
 }
 
 function flushCur(c, end){
@@ -850,12 +1133,12 @@ function onInk(m){
   };
   if (!L){
     if (a.i !== 0){ lost(); return; }
-    const h = a.h || {};
-    const st = h.k === 'e'
-      ? { id: a.id, ts: Math.min(numIn(a.ts, 0, 1e15, Date.now()), Date.now() + 60000), k: 'e', w: numIn(h.w, 0.5, 200, 34), pts: [] }
-      : { id: a.id, ts: Math.min(numIn(a.ts, 0, 1e15, Date.now()), Date.now() + 60000), k: 'p', c: numIn(h.c, 0, 4, 0) | 0,
-          w: numIn(h.w, 0.5, 200, 3.6), g: numIn(h.g, 0, 1, 0.8), m: numIn(h.m, 0, 60, 10), sim: h.s ? 1 : 0, pts: [] };
-    L = { st, ik: st.k === 'p' ? new Inker(ink, st) : null, n: 0, ex: undefined, ey: 0, t: 0 };
+    const h = a.h && typeof a.h === 'object' ? a.h : {};
+    /* Точка-заглушка нужна только чтобы пройти проверку заголовка; настоящие точки придут порциями. */
+    const st = unwire(Object.assign({}, h, { id: a.id, ts: numIn(a.ts, 0, 1e15, Date.now()) }), [0, 0, 0, 0]);
+    if (!st || st.k === 'c'){ lost(); return; }
+    st.pts = [];
+    L = { st, ik: new Inker(null, st), acc: st.k === 'h' ? new Path2D() : null, n: 0, t: 0 };
     net.live.set(a.id, L);
     hint.classList.add('gone');
   }
@@ -864,18 +1147,18 @@ function onInk(m){
   if (a.d.length > 800 || P.length > 160000 || !decPts(a.d, P)){ lost(); return; }
   L.t = Date.now();
   L.n = P.length / 4;
-  if (st.k === 'e'){
-    if (P.length > from) eraseRun(ink, st, from, L);
-  } else {
-    ink.fillStyle = colorOf(st.c);
-    ink.beginPath();
-    for (let i = from; i < P.length; i += 4) L.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
-    if (a.e && P.length) L.ik.end();
-    ink.fill();
-  }
+  const bp = new Path2D();
+  L.ik.ctx = bp;
+  for (let i = from; i < P.length; i += 4) L.ik.add(P[i], P[i + 1], P[i + 2], P[i + 3]);
+  if (P.length && (st.k === 'e' || a.e)) L.ik.tip(bp);
+  if (L.acc) L.acc.addPath(bp);
+  paint(ink, st, bp);
   if (a.e){
     net.live.delete(a.id);
-    if (P.length >= 4 && insertItem(st) === 2) scheduleRedraw();
+    if (P.length >= 4){
+      const where = insertItem(st);
+      if (where === 2 || st.k === 'h') scheduleRedraw();   /* маркер перерисовывается, чтобы прозрачность стала ровной */
+    }
     touched();
   }
 }
@@ -903,7 +1186,7 @@ function onBlob(m){
     if (removeItem(e[0], numIn(+e[1], 0, now + 60000, now))) changed = true;
   }
   if (Array.isArray(obj.it)) for (const w of obj.it.slice(0, 5000)){
-    const it = unwire(w);
+    const it = unwire(w, null);
     if (it && insertItem(it)){ changed = true; net.wanted.delete(it.id); net.live.delete(it.id); }
   }
   if (changed){ scheduleRedraw(); touched(); }
@@ -941,24 +1224,75 @@ function publishBg(){
   if (!net.room) return;
   try { net.room.presence({ bg: { d: set.dark ? 1 : 0, g: set.grid ? 1 : 0, t: set.bgT || 0 } }).catch(() => {}); } catch (_) {}
 }
+
+/* Вид этого устройства: середина, масштаб и размер экрана, чтобы другие могли показать то же место. */
+let viewPubTimer = 0;
+function publishView(){
+  if (!net.room || viewPubTimer || !W) return;
+  viewPubTimer = setTimeout(() => {
+    viewPubTimer = 0;
+    if (!net.room) return;
+    const v = { cx: qx(view.x + W / 2 / view.z), cy: qx(view.y + H / 2 / view.z), z: qp(view.z), w: Math.round(W), h: Math.round(H), t: set.vT || 0 };
+    try { net.room.presence({ v }).catch(() => {}); } catch (_) {}
+  }, 40);
+}
+function publishFollow(){
+  if (!net.room) return;
+  const of = set.follow && net.leader ? net.leader.peer : null;
+  try { net.room.presence({ follow: of ? { of } : null }).catch(() => {}); } catch (_) {}
+}
+
+/* Следование: показываем всё, что видит ведущее устройство, вписав его экран в свой. */
+let target = null, animRaf = 0;
+function follow(){
+  if (!set.follow || !net.leader || !W) return;
+  const v = net.leader.v;
+  const z = Math.min(ZMAX * 2, Math.max(ZMIN / 4, Math.min(W / (v.w / v.z), H / (v.h / v.z))));
+  target = { cx: v.cx, cy: v.cy, z };
+  if (!animRaf) animRaf = requestAnimationFrame(stepFollow);
+}
+function stepFollow(){
+  animRaf = 0;
+  if (!target || !set.follow) { target = null; return; }
+  const cx = view.x + W / 2 / view.z, cy = view.y + H / 2 / view.z;
+  const k = 0.3;
+  let nz = Math.exp(Math.log(view.z) + (Math.log(target.z) - Math.log(view.z)) * k);
+  let ncx = cx + (target.cx - cx) * k, ncy = cy + (target.cy - cy) * k;
+  const done = Math.abs(target.cx - ncx) * nz < 0.3 && Math.abs(target.cy - ncy) * nz < 0.3 && Math.abs(target.z / nz - 1) < 0.002;
+  if (done){ nz = target.z; ncx = target.cx; ncy = target.cy; target = null; }
+  view.z = nz; view.x = ncx - W / 2 / nz; view.y = ncy - H / 2 / nz;
+  viewChanged(false);
+  if (target) animRaf = requestAnimationFrame(stepFollow);
+}
+
 function onPeers(ch){
-  let others = 0, best = null;
+  let others = 0, best = null, lead = null;
+  const now = Date.now();
   for (const p of ch.peers){
     if (p.kind !== 'viewer' || p.sameTab) continue;
     others++;
-    const b = p.presence && p.presence.bg;
-    if (b && typeof b.t === 'number' && b.t > (set.bgT || 0) && b.t < Date.now() + 60000 && (!best || b.t > best.t)) best = b;
+    const pr = p.presence || {};
+    const b = pr.bg;
+    if (b && typeof b.t === 'number' && b.t > (set.bgT || 0) && b.t < now + 60000 && (!best || b.t > best.t)) best = b;
+    const v = pr.v;
+    if (v && [v.cx, v.cy, v.z, v.w, v.h, v.t].every(n => typeof n === 'number' && isFinite(n)) &&
+        v.z > 0.01 && v.z < 100 && v.w > 50 && v.h > 50 && v.t < now + 60000 && (!lead || v.t > lead.v.t)) lead = { peer: p.peer, v };
   }
   net.others = others;
+  const was = net.leader ? net.leader.peer : null;
+  net.leader = lead;
   if (best){
     set.dark = !!best.d; set.grid = !!best.g; set.bgT = best.t;
     apply(); redrawAll(); publishBg();
   }
+  if ((lead ? lead.peer : null) !== was) publishFollow();
+  $('follow').hidden = !others;
+  follow();
   showLink();
 }
 
 function showLink(){
-  if (!net.room){ link.hidden = true; return; }
+  if (!net.room){ link.hidden = true; $('follow').hidden = true; return; }
   const ok = net.room.connected(), n = net.others + 1;
   link.hidden = false;
   link.classList.toggle('on', ok && net.others > 0);
@@ -970,8 +1304,8 @@ function showLink(){
 
 /* Та же «комната», но через сервер на своём компьютере (server.js): он просто пересылает сообщения. */
 function localRoom(){
-  const H = {}, peersH = [], connH = [];
-  let ws = null, ok = false, me = '', list = [], retry = 0, savedWait = null;
+  const H_ = {}, peersH = [], connH = [];
+  let ws = null, ok = false, me = '', list = [], retry = 0, savedWait = null, presTimer = 0;
   const mine = {};
   const firePeers = () => {
     const peers = list.map(p => ({
@@ -996,7 +1330,7 @@ function localRoom(){
       else if (m.t === 'reload'){ setTimeout(() => location.reload(), cur ? 2500 : 200); }
       else if (m.t === 'msg' && typeof m.topic === 'string'){
         const msg = { topic: m.topic, data: m.data, peer: String(m.peer), by: null, isMe: true, sameTab: false, kind: 'viewer', guest: false };
-        (H[m.topic] || []).forEach(h => h(msg));
+        (H_[m.topic] || []).forEach(h => h(msg));
       }
     };
     ws.onclose = () => { setOk(false); list = []; firePeers(); again(); };
@@ -1005,8 +1339,12 @@ function localRoom(){
   open();
   return {
     emit(topic, data){ say({ t: 'emit', topic, data }); return Promise.resolve(); },
-    on(topic, h){ (H[topic] = H[topic] || []).push(h); return () => {}; },
-    presence(patch){ Object.assign(mine, patch); say({ t: 'presence', patch: mine }); return Promise.resolve(); },
+    on(topic, h){ (H_[topic] = H_[topic] || []).push(h); return () => {}; },
+    presence(patch){
+      for (const k of Object.keys(patch)){ if (patch[k] === null) delete mine[k]; else mine[k] = patch[k]; }
+      if (!presTimer) presTimer = setTimeout(() => { presTimer = 0; say({ t: 'presence', patch: mine }); }, 30);
+      return Promise.resolve();
+    },
     onPeers(h){ peersH.push(h); return () => {}; },
     connected(){ return ok; },
     onConnection(h){ connH.push(h); setTimeout(() => h(ok), 0); return () => {}; },
@@ -1047,7 +1385,7 @@ async function initNet(){
     try { room = await window.claude.use('room'); } catch (_) {}
   }
   if (!room) return;
-  const dead = () => { net.room = null; net.live.clear(); showLink(); scheduleRedraw(); };
+  const dead = () => { net.room = null; net.live.clear(); net.leader = null; showLink(); scheduleRedraw(); };
   net.room = room;
   room.on('ink', onInk, dead);
   room.on('blob', onBlob, dead);
@@ -1057,6 +1395,7 @@ async function initNet(){
   room.onPeers(onPeers, dead);
   room.onConnection(ok => { showLink(); if (ok) push('dig', { d: digest() }, true); }, dead);
   publishBg();
+  publishView();
   showLink();
   setInterval(() => {
     if (!net.room) return;
@@ -1110,18 +1449,21 @@ function clearAll(){
 
 function apply(){
   root.dataset.board = set.dark ? 'dark' : 'light';
-  page.dataset.grid = set.grid ? 'on' : 'off';
+  board.dataset.grid = set.grid ? 'on' : 'off';
+  board.dataset.tool = set.tool;
   const pal = PALETTE[set.dark ? 'dark' : 'light'];
   pal.forEach((c, i) => root.style.setProperty('--c' + i, c));
-  $('t-pen').setAttribute('aria-pressed', set.tool === 'pen');
-  $('t-eraser').setAttribute('aria-pressed', set.tool === 'eraser');
-  bar.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', set.tool === 'pen' && +b.dataset.c === set.color));
-  bar.querySelectorAll('.sz').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === set.size));
+  const shown = set.tool === 'hand' ? set.lastPen : set.tool;
+  const pen = set.pens[shown];
+  bar.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === set.tool));
+  bar.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', shown !== 'eraser' && +b.dataset.c === pen.c));
+  bar.querySelectorAll('.sz').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === pen.s));
   $('grid').setAttribute('aria-pressed', set.grid);
   $('dark').setAttribute('aria-pressed', set.dark);
+  $('follow').setAttribute('aria-pressed', !!set.follow);
   bar.classList.toggle('folded', !!set.folded);
-  $('fold').setAttribute('aria-label', set.folded ? 'Развернуть панель' : 'Свернуть панель');
-  $('fold').title = set.folded ? 'Развернуть панель' : 'Свернуть панель';
+  $('fold').setAttribute('aria-label', set.folded ? 'Развернуть панели' : 'Свернуть панели');
+  $('fold').title = set.folded ? 'Развернуть панели' : 'Свернуть панели';
   $('gain').value = Math.round(set.gain * 100);
   $('gain-o').textContent = Math.round(set.gain * 100) + '%';
   $('smooth').value = set.smooth;
@@ -1130,6 +1472,12 @@ function apply(){
   panel.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === set.finger));
   if (set.tool !== 'eraser') ring.style.display = 'none';
   save(SET_KEY, JSON.stringify(set));
+}
+
+function pickTool(t){
+  set.tool = t;
+  if (PENS.includes(t)) set.lastPen = t;
+  apply();
 }
 
 let diagTimer = 0;
@@ -1161,11 +1509,12 @@ function diagRows(){
     ['Предсказанные точки', HAS_PRED ? 'есть' : 'нет'],
     ['Дробные координаты', D.type ? (D.frac ? 'да' : 'нет') : '—'],
     ['Плотность экрана', '×' + (window.devicePixelRatio || 1)],
+    ['Перерисовка доски', lastCost.toFixed(1) + ' мс, штрихов ' + (items.length - firstVisible())],
     ['Устройств на связи', !net.room ? 'только это' : net.room.connected() ? String(net.others + 1) : 'нет связи']
   ];
 }
 function renderDiag(){
-  const ids = ['d-type', 'd-range', 'd-tilt', 'd-rp', 'd-re', 'd-cost', 'd-coal', 'd-pred', 'd-frac', 'd-dpr', 'd-net'];
+  const ids = ['d-type', 'd-range', 'd-tilt', 'd-rp', 'd-re', 'd-cost', 'd-coal', 'd-pred', 'd-frac', 'd-dpr', 'd-draw', 'd-net'];
   diagRows().forEach((r, i) => { $(ids[i]).textContent = r[1]; });
   $('d-p').textContent = D.p.toFixed(2);
   $('d-bar').style.width = Math.round(clamp01(D.p) * 100) + '%';
@@ -1174,21 +1523,39 @@ function renderDiag(){
 bar.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.c !== undefined){ set.color = +b.dataset.c; set.tool = 'pen'; }
-  else if (b.dataset.s !== undefined) set.size = +b.dataset.s;
-  else switch (b.id){
-    case 't-pen': set.tool = 'pen'; break;
-    case 't-eraser': set.tool = 'eraser'; break;
+  if (b.dataset.tool){ pickTool(b.dataset.tool); return; }
+  if (b.dataset.c !== undefined){
+    if (!PENS.includes(set.tool)) set.tool = set.lastPen;
+    set.pens[set.tool].c = +b.dataset.c;
+  } else if (b.dataset.s !== undefined){
+    if (set.tool === 'hand') set.tool = set.lastPen;
+    set.pens[set.tool].s = +b.dataset.s;
+  } else switch (b.id){
     case 'undo': undo(); return;
     case 'redo': redoIt(); return;
-    case 'clear': clearAll(); return;
-    case 'grid': set.grid = !set.grid; set.bgT = Date.now(); apply(); publishBg(); return;
-    case 'dark': set.dark = !set.dark; set.bgT = Date.now(); apply(); redrawAll(); publishBg(); return;
-    case 'gear': if (panel.hidden) openPanel(); else closePanel(); return;
-    case 'full': toggleFull(); return;
     case 'fold': set.folded = !set.folded; if (set.folded) closePanel(); break;
   }
   apply();
+});
+
+bar2.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  switch (b.id){
+    case 'zoom-out': zoomAt(W / 2, H / 2, 1 / 1.25); return;
+    case 'zoom-in': zoomAt(W / 2, H / 2, 1.25); return;
+    case 'zoom': zoomAt(W / 2, H / 2, 1 / view.z); return;
+    case 'follow':
+      set.follow = !set.follow;
+      apply(); publishFollow();
+      if (set.follow) follow(); else target = null;
+      return;
+    case 'grid': set.grid = !set.grid; set.bgT = Date.now(); apply(); publishBg(); return;
+    case 'dark': set.dark = !set.dark; set.bgT = Date.now(); apply(); redrawAll(); publishBg(); return;
+    case 'clear': clearAll(); return;
+    case 'gear': if (panel.hidden) openPanel(); else closePanel(); return;
+    case 'full': toggleFull(); return;
+  }
 });
 
 $('gain').addEventListener('input', e => { set.gain = +e.target.value / 100; apply(); });
@@ -1224,6 +1591,7 @@ function reportText(){
     '\nВлияние нажима: ' + Math.round(set.gain * 100) + '%' +
     '\nСглаживание: ' + set.smooth + ' мс' +
     '\nПредсказание линии: ' + (set.predict ? 'включено' : 'выключено') +
+    '\nИнструмент: ' + set.tool + ', масштаб ' + Math.round(view.z * 100) + '%' +
     '\nАдрес: ' + location.protocol + '//' + location.host +
     '\nБраузер: ' + navigator.userAgent;
 }
@@ -1262,15 +1630,22 @@ if (!(root.requestFullscreen || root.webkitRequestFullscreen)) $('full').hidden 
 window.addEventListener('keydown', e => {
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
+  if (e.key === ' '){ spaceDown = true; e.preventDefault(); return; }
   if ((e.metaKey || e.ctrlKey) && (k === 'z' || k === 'я')){
     e.preventDefault();
     if (e.shiftKey) redoIt(); else undo();
+  } else if ((e.metaKey || e.ctrlKey) && (k === '=' || k === '+' || k === '-' || k === '0')){
+    e.preventDefault();
+    zoomAt(W / 2, H / 2, k === '0' ? 1 / view.z : k === '-' ? 1 / 1.25 : 1.25);
   } else if (!e.metaKey && !e.ctrlKey && !e.altKey){
-    if (k === 'p' || k === 'з'){ set.tool = 'pen'; apply(); }
-    else if (k === 'e' || k === 'у'){ set.tool = 'eraser'; apply(); }
+    if (k === 'p' || k === 'з') pickTool('pen');
+    else if (k === 'e' || k === 'у') pickTool('eraser');
+    else if (k === 'h' || k === 'р') pickTool('hand');
     else if (k === 'escape') closePanel();
   }
 });
+window.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+window.addEventListener('blur', () => { spaceDown = false; });
 
 let raf = 0;
 if (typeof ResizeObserver !== 'undefined'){
